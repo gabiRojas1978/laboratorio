@@ -25,9 +25,13 @@ function libro_ingreso_fuentes_certificado(string $pagina): array
     if ($pagina === 'CertificadoTetrazolio') {
         return ['tetrazolio' => 'Tetrazolio'];
     }
-    $fuentes = ['germinacion' => 'Poder germinativo'];
+    $fuentes = [];
     if ($pagina === 'Certificadogeneral') {
         $fuentes['germinacion_curado'] = 'Poder germinativo curado (selecciona el ensayo con tratamiento)';
+        $fuentes['energia'] = 'Energía germinativa sin tratamiento';
+        $fuentes['energia_curada'] = 'Energía germinativa con tratamiento';
+    } else {
+        $fuentes['germinacion'] = 'Poder germinativo sin tratamiento';
     }
     $fuentes += [
         'pureza' => 'Pureza física-botánica (verifica N° de análisis y fecha)',
@@ -80,16 +84,40 @@ function libro_ingreso_seleccion_automatica(array $ingreso, int $empresa, string
 {
     $seleccion = [];
     $avisos = [];
+    $energiasSolicitadas = [];
+    if ($pagina === 'Certificadogeneral') {
+        $statement = db()->prepare(
+            'SELECT d.nombre_determinacion_libro FROM libro_ingreso_determinaciones lid
+             INNER JOIN determinaciones_libro_ingreso d ON d.id_determinacion_libro = lid.id_determinacion_libro AND d.id_empresa = :id_empresa
+             WHERE lid.id_libro_ingreso = :id_ingreso'
+        );
+        $statement->execute([':id_empresa' => $empresa, ':id_ingreso' => $ingreso['id_libro_ingreso']]);
+        $determinaciones = $statement->fetchAll(PDO::FETCH_COLUMN);
+        $energiasSolicitadas = [
+            'energia' => in_array('Energia Germinativa - 1° Conteo', $determinaciones, true),
+            'energia_curada' => in_array('Energia Germinativo- 1ª Conteo Con tratamiento', $determinaciones, true),
+        ];
+    }
     foreach (libro_ingreso_fuentes_certificado($pagina) as $fuente => $label) {
-        // El ensayo con tratamiento no se puede distinguir automáticamente del común.
         if ($fuente === 'germinacion_curado') {
             continue;
         }
+        if (isset($energiasSolicitadas[$fuente]) && !$energiasSolicitadas[$fuente]) {
+            continue;
+        }
         $candidatos = libro_ingreso_candidatos_certificado($ingreso, $empresa, $fuente);
+        if ($fuente === 'germinacion') {
+            if ($candidatos !== []) {
+                $avisos[] = 'Selecciona manualmente el boletín de poder germinativo sin tratamiento desde el ingreso o completa sus resultados.';
+            }
+            continue;
+        }
         if (count($candidatos) === 1) {
             $seleccion[$fuente] = (string) $candidatos[0]['id_origen'];
         } elseif (count($candidatos) > 1) {
             $avisos[] = 'Hay varios boletines que coinciden para "' . $label . '"; no se importó ninguno automáticamente.';
+        } elseif (isset($energiasSolicitadas[$fuente])) {
+            $avisos[] = 'No hay un boletín finalizado con primer conteo completo para "' . $label . '".';
         }
     }
     return [$seleccion, $avisos];
@@ -100,6 +128,8 @@ function libro_ingreso_candidatos_certificado(array $ingreso, int $empresa, stri
     $tablas = [
         'germinacion' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
         'germinacion_curado' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
+        'energia' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
+        'energia_curada' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
         'cold_test' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
         'envejecimiento' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
         'pureza' => ['boletines_pureza', 'id_boletin_pureza', 'fecha_analisis'],
@@ -127,12 +157,24 @@ function libro_ingreso_candidatos_certificado(array $ingreso, int $empresa, stri
     $tiposGerminacion = [
         'germinacion' => 'germinacion',
         'germinacion_curado' => 'germinacion',
+        'energia' => 'germinacion',
+        'energia_curada' => 'germinacion',
         'cold_test' => 'cold_test',
         'envejecimiento' => 'envejecimiento_acelerado',
     ];
     if (isset($tiposGerminacion[$fuente])) {
         $sql .= " AND tipo_boletin = :tipo_boletin AND estado = 'finalizado'";
         $params[':tipo_boletin'] = $tiposGerminacion[$fuente];
+    }
+    if (in_array($fuente, ['germinacion', 'germinacion_curado', 'energia', 'energia_curada'], true)) {
+        $sql .= ' AND pretratamiento_aplica = :pretratamiento';
+        $params[':pretratamiento'] = in_array($fuente, ['germinacion_curado', 'energia_curada'], true) ? 'si' : 'no';
+    }
+    if (in_array($fuente, ['energia', 'energia_curada'], true)) {
+        $sql .= ' AND primer_promedio IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM boletin_germinacion_repeticiones r
+                              WHERE r.id_boletin_germinacion = boletines_germinacion.id_boletin_germinacion
+                              HAVING COUNT(*) > 0 AND COUNT(r.primer_conteo_normales) = COUNT(*))';
     }
     $statement = db()->prepare($sql . " ORDER BY $clave DESC");
     $statement->execute($params);
@@ -171,6 +213,9 @@ function libro_ingreso_precargar_certificado(array $form, array $ingreso, string
             if ($fuente === 'germinacion' && $pagina === 'CertificadoINASE' && $boletin['resultado_plantulas_anormales'] !== null) {
                 $form = $agregarOtraDeterminacion($form, 'Plántulas anormales: ' . $boletin['resultado_plantulas_anormales'] . ' %');
             }
+        } elseif ($fuente === 'energia' || $fuente === 'energia_curada') {
+            $campo = $fuente === 'energia' ? 'energia_sin_tratamiento_certificado' : 'energia_con_tratamiento_certificado';
+            $form[$campo] = (string) ($boletin['primer_promedio'] ?? '');
         } elseif ($fuente === 'pureza') {
             foreach ([
                 'pureza_semilla_pura_certificado' => 'porcentaje_semilla_pura',

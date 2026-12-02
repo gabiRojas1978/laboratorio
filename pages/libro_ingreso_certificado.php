@@ -48,7 +48,7 @@ try {
                 <input type="hidden" name="ingreso_id" value="<?php echo (int) $ingresoCertificado['id_libro_ingreso']; ?>">
                 <p>Elige los boletines que deseas importar. No se selecciona ninguno automáticamente. Germinación solo incluye ensayos finalizados de esta muestra, cliente y especie.</p>
                 <?php if ($certificadoDestino !== 'CertificadoTetrazolio'): ?>
-                    <div class="alert alert-warning">Pureza no tiene N° de muestra: se muestran los análisis del mismo cliente y especie. Confirma manualmente el N° de análisis y la fecha antes de seleccionarlo. Para germinación curada, elige explícitamente el ensayo con tratamiento.</div>
+                    <div class="alert alert-warning">Pureza no tiene N° de muestra: se muestran los análisis del mismo cliente y especie. Confirma manualmente el N° de análisis y la fecha antes de seleccionarlo. En germinación, «aplica pretratamiento: sí» identifica el ensayo con tratamiento o curado.</div>
                 <?php else: ?>
                     <div class="alert alert-warning">El boletín de tetrazolio aporta no viables y el total viable como referencia. Las cuatro categorías viables, vigor y daños se completan manualmente.</div>
                 <?php endif; ?>

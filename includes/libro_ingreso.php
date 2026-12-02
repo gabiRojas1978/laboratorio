@@ -46,6 +46,7 @@ function libro_ingreso_boletines_disponibles(
     $correspondencias = [
         'energia germinativa - 1° conteo' => 'boletin_germinacion',
         'energia germinativa - 1° conteo con tratamiento' => 'boletin_germinacion',
+        'energia germinativo- 1ª conteo con tratamiento' => 'boletin_germinacion',
         'poder germinativo' => 'boletin_germinacion',
         'poder germinativo con tratamiento' => 'boletin_germinacion',
         'cold test-vigor' => 'boletin_cold_test',

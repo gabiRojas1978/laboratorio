@@ -15,7 +15,9 @@ function certificate_optional_results_html(array $certificate): string
             . ': <span class="line-value">' . htmlspecialchars($formattedValue, ENT_QUOTES, 'UTF-8') . '</span></div>';
     };
 
-    return $renderLine('Hipoclorito max 10%', $certificate['hipoclorito_max_10_certificado'] ?? '')
+    return $renderLine('Energía germinativa sin tratamiento', $certificate['energia_sin_tratamiento_certificado'] ?? '', true)
+        . $renderLine('Energía germinativa con tratamiento', $certificate['energia_con_tratamiento_certificado'] ?? '', true)
+        . $renderLine('Hipoclorito max 10%', $certificate['hipoclorito_max_10_certificado'] ?? '')
         . $renderLine('Bioensayo Enlist', $certificate['bioensayo_enlist_certificado'] ?? '')
         . $renderLine('Peroxidasa - Positivas (%)', $certificate['peroxidasa_positivas_certificado'] ?? '', true)
         . $renderLine('Peroxidasa - Negativas (%)', $certificate['peroxidasa_negativas_certificado'] ?? '', true)
@@ -55,6 +57,39 @@ function certificate_signature_html(?string $path, string $name): string
     }
 
     return $html . htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+}
+
+function certificate_germinacion_columnas(array $certificado): array
+{
+    $tipo = (string) ($certificado['tipo_certificado'] ?? '');
+    $campos = [
+        'pg_numero_dias_certificado', 'pg_plantulas_normales_certificado',
+        'pg_semillas_duras_certificado', 'pg_semillas_frescas_certificado',
+        'pg_plantulas_anormales_certificado', 'pg_semillas_muertas_certificado',
+    ];
+    $tieneResultados = false;
+    foreach ($campos as $campo) {
+        if (isset($certificado[$campo]) && trim((string) $certificado[$campo]) !== '') {
+            $tieneResultados = true;
+            break;
+        }
+    }
+    if ($tipo !== 'certificadoinase' && !($tipo === 'certificadogeneral' && $tieneResultados)) {
+        return ['', '', ''];
+    }
+    $cabecera = $tipo === 'certificadoinase' ? 'PODER GERMINATIVO SIN TRATAMIENTO' : 'PODER GERMINATIVO';
+    $titulos = ['Número<br>de Días', 'Plántulas<br>Normales', 'Semillas<br>Duras', 'Semillas<br>Frescas', 'Plántulas<br>Anormales', 'Semillas<br>Muertas'];
+    $titulosHtml = '';
+    $valoresHtml = '';
+    foreach ($campos as $indice => $campo) {
+        $titulosHtml .= '<td>' . $titulos[$indice] . '</td>';
+        $valor = $indice === 0
+            ? format_text_value($certificado[$campo] ?? '')
+            : format_percent_value($certificado[$campo] ?? null);
+        $valoresHtml .= '<td' . ($indice === 1 ? ' class="pg-highlight"' : '') . '>'
+            . htmlspecialchars($valor, ENT_QUOTES, 'UTF-8') . '</td>';
+    }
+    return ['<td colspan="6">' . $cabecera . '<br><span class="small">(% en número)</span></td>', $titulosHtml, $valoresHtml];
 }
 
 function build_certificado_pdf(int $certificadoId): ?array
@@ -140,7 +175,8 @@ function build_certificado_pdf(int $certificadoId): ?array
             . $logoDimensions['width'] . 'mm;height:' . $logoDimensions['height'] . 'mm"></div>';
     }
 
-    $germinacionHeading = $esCertificadoInase ? 'GERMINACIÓN' : 'PODER GERMINATIVO';
+    [$germinacionCabecera, $germinacionTitulos, $germinacionValores] = certificate_germinacion_columnas($certificadoPdf);
+    $columnasResultados = $germinacionCabecera !== '' ? 11 : 5;
     $pgcVigorHtml = $esCertificadoInase ? '' : '
         <table class="grid" style="margin-top:4px;">
             <tr class="bold">
@@ -247,35 +283,25 @@ function build_certificado_pdf(int $certificadoId): ?array
         <div class="section heading">RESULTADOS LOS ANÁLISIS</div>
         <table class="grid">
             <tr>
-                <td class="left" colspan="11"><span class="bold">Especie (Nombre Científico):</span> <em>' . htmlspecialchars($especieCientifico, ENT_QUOTES, 'UTF-8') . '</em></td>
+                <td class="left" colspan="' . $columnasResultados . '"><span class="bold">Especie (Nombre Científico):</span> <em>' . htmlspecialchars($especieCientifico, ENT_QUOTES, 'UTF-8') . '</em></td>
             </tr>
             <tr class="bold">
                 <td colspan="3">PUREZA<br><span class="small">(% en peso)</span></td>
-                <td colspan="6">' . $germinacionHeading . '<br><span class="small">(% en número)</span></td>
+                ' . $germinacionCabecera . '
                 <td colspan="2">CONTENIDO DE HUMEDAD<br><span class="small">' . ($esCertificadoInase ? '(%)' : '(Higrómetro Delver) (%)') . '</span></td>
             </tr>
             <tr class="bold mid">
                 <td>Semilla<br>Pura</td>
                 <td>Materia<br>Inerte</td>
                 <td>Otras<br>Semillas</td>
-                <td>Número<br>de Días</td>
-                <td>Plántulas<br>Normales</td>
-                <td>Semillas<br>Duras</td>
-                <td>Semillas<br>Frescas</td>
-                <td>Plántulas<br>Anormales</td>
-                <td>Semillas<br>Muertas</td>
+                ' . $germinacionTitulos . '
                 <td colspan="2">Contenido<br>de Humedad</td>
             </tr>
             <tr>
                 <td>' . htmlspecialchars(format_percent_value($certificadoPdf['pureza_semilla_pura_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
                 <td>' . htmlspecialchars(format_percent_value($certificadoPdf['materia_inerte_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
                 <td>' . htmlspecialchars(format_percent_value($certificadoPdf['pureza_otras_semillas_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
-                <td>' . htmlspecialchars(format_text_value($certificadoPdf['pg_numero_dias_certificado'] ?? ''), ENT_QUOTES, 'UTF-8') . '</td>
-                <td class="pg-highlight">' . htmlspecialchars(format_percent_value($certificadoPdf['pg_plantulas_normales_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
-                <td>' . htmlspecialchars(format_percent_value($certificadoPdf['pg_semillas_duras_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
-                <td>' . htmlspecialchars(format_percent_value($certificadoPdf['pg_semillas_frescas_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
-                <td>' . htmlspecialchars(format_percent_value($certificadoPdf['pg_plantulas_anormales_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
-                <td>' . htmlspecialchars(format_percent_value($certificadoPdf['pg_semillas_muertas_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
+                ' . $germinacionValores . '
                 <td colspan="2">' . htmlspecialchars(format_percent_value($certificadoPdf['pg_contenido_humedad_certificado'] ?? null), ENT_QUOTES, 'UTF-8') . '</td>
             </tr>
         </table>

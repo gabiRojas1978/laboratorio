@@ -27,13 +27,13 @@ if (isset($fuentesInase['germinacion_curado']) || isset($fuentesInase['cold_test
 }
 
 $fuentesGeneral = libro_ingreso_fuentes_certificado('Certificadogeneral');
-foreach (['germinacion', 'germinacion_curado', 'pureza', 'peso', 'malezas', 'cold_test', 'envejecimiento'] as $fuente) {
+foreach (['germinacion_curado', 'energia', 'energia_curada', 'pureza', 'peso', 'malezas', 'cold_test', 'envejecimiento'] as $fuente) {
     if (!isset($fuentesGeneral[$fuente])) {
         throw new RuntimeException('Falta la fuente ' . $fuente . ' en el certificado general.');
     }
 }
-if (isset($fuentesGeneral['tetrazolio'])) {
-    throw new RuntimeException('El certificado general no debe ofrecer tetrazolio.');
+if (isset($fuentesGeneral['tetrazolio']) || isset($fuentesGeneral['germinacion'])) {
+    throw new RuntimeException('El certificado general no debe ofrecer tetrazolio ni poder germinativo sin tratamiento.');
 }
 
 // INASE: peso, plántulas anormales y tetrazolio se vuelcan juntos en Otras determinaciones.
@@ -89,6 +89,13 @@ if ($formGeneral['otras_determinaciones_texto_certificado'] !== 'Vigor por envej
 }
 if ($formGeneral['fecha_finalizacion_ensayos_certificado'] !== '2026-10-25') {
     throw new RuntimeException('La fecha de finalización no tomó la mayor fecha de los boletines.');
+}
+[$energias] = libro_ingreso_precargar_certificado([], $ingreso, 'Certificadogeneral', [
+    'energia' => ['primer_promedio' => '0.00', 'resultado_plantulas_normales' => '90.00'],
+    'energia_curada' => ['primer_promedio' => '73.50', 'resultado_plantulas_normales' => '99.00'],
+]);
+if ($energias['energia_sin_tratamiento_certificado'] !== '0.00' || $energias['energia_con_tratamiento_certificado'] !== '73.50') {
+    throw new RuntimeException('Las energías deben usar el primer conteo, incluso cuando sea cero.');
 }
 
 // El certificado de tetrazolio conserva su comportamiento actual.

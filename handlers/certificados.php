@@ -90,6 +90,14 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     $certForm['pg_plantulas_anormales_certificado'] = trim((string) ($_POST['pg_plantulas_anormales_certificado'] ?? ''));
     $certForm['pg_semillas_muertas_certificado'] = trim((string) ($_POST['pg_semillas_muertas_certificado'] ?? ''));
     $certForm['pg_contenido_humedad_certificado'] = trim((string) ($_POST['pg_contenido_humedad_certificado'] ?? ''));
+    if ($certForm['tipo_certificado'] !== 'certificadoinase') {
+        foreach (['pg_numero_dias_certificado', 'pg_plantulas_normales_certificado', 'pg_semillas_duras_certificado', 'pg_semillas_frescas_certificado', 'pg_plantulas_anormales_certificado', 'pg_semillas_muertas_certificado'] as $campo) {
+            if ($certForm[$campo] !== '') {
+                $errors[] = 'El poder germinativo sin tratamiento corresponde al certificado INASE.';
+                break;
+            }
+        }
+    }
     $certForm['pgc_numero_dias_certificado'] = trim((string) ($_POST['pgc_numero_dias_certificado'] ?? ''));
     $certForm['pgc_plantulas_normales_certificado'] = trim((string) ($_POST['pgc_plantulas_normales_certificado'] ?? ''));
     $certForm['pgc_semillas_duras_certificado'] = trim((string) ($_POST['pgc_semillas_duras_certificado'] ?? ''));
@@ -98,6 +106,15 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     $certForm['pgc_semillas_muertas_certificado'] = trim((string) ($_POST['pgc_semillas_muertas_certificado'] ?? ''));
     $certForm['vigor_nro_dias_certificado'] = trim((string) ($_POST['vigor_nro_dias_certificado'] ?? ''));
     $certForm['vigor_plantulas_normales_certificado'] = trim((string) ($_POST['vigor_plantulas_normales_certificado'] ?? ''));
+    $energiaFields = ['energia_sin_tratamiento_certificado', 'energia_con_tratamiento_certificado'];
+    foreach ($energiaFields as $campo) {
+        $certForm[$campo] = trim((string) ($_POST[$campo] ?? ''));
+        if ($certForm[$campo] !== '' && $certForm['tipo_certificado'] !== 'certificadogeneral') {
+            $errors[] = 'La energía germinativa corresponde al certificado general.';
+        } elseif ($certForm[$campo] !== '' && (!is_numeric($certForm[$campo]) || (float) $certForm[$campo] < 0 || (float) $certForm[$campo] > 100)) {
+            $errors[] = 'Los porcentajes de energía germinativa deben ser valores entre 0 y 100.';
+        }
+    }
     $certForm['id_otras_determinaciones_certificado'] = array_values(array_unique(array_filter(
         array_map('intval', (array) ($_POST['id_otras_determinaciones_certificado'] ?? [])),
         static fn($id) => $id > 0
@@ -347,7 +364,134 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     if (!$errors) {
         try {
             $statement = db()->prepare(
-                'INSERT INTO certificados (tipo_certificado, id_empresa, id_usuario_certificado, id_cliente_certificado, id_especie_certificado, id_cultivar_certificado, marca_lote_certificado, peso_certificado, nro_envases_certificado, fecha_muestreo_certificado, otras_referencias_certificado, precinto_certificado, fecha_muestras_certificado, fecha_finalizacion_ensayos_certificado, nro_analisis_certificado, pureza_semilla_pura_certificado, materia_inerte_certificado, pureza_otras_semillas_certificado, pg_numero_dias_certificado, pg_plantulas_normales_certificado, pg_semillas_duras_certificado, pg_semillas_frescas_certificado, pg_plantulas_anormales_certificado, pg_semillas_muertas_certificado, pg_contenido_humedad_certificado, pgc_numero_dias_certificado, pgc_plantulas_normales_certificado, pgc_semillas_duras_certificado, pgc_semillas_frescas_certificado, pgc_plantulas_anormales_certificado, pgc_semillas_muertas_certificado, vigor_nro_dias_certificado, vigor_plantulas_normales_certificado, ampara_totalidad_lote_certificado, localidad_pais_certificado, fecha_emision_certificado, clase_materia_inerte_certificado, otras_semillas_certificado, hipoclorito_max_10_certificado, bioensayo_enlist_certificado, peroxidasa_positivas_certificado, peroxidasa_negativas_certificado, contam_hilo_cantidad_semillas_certificado, contam_hilo_color_contaminante_certificado, hipocotilo_variedad_certificado, hipocotilo_color_contaminante_certificado, otras_determinaciones_texto_certificado, tetrazolio_detalle_certificado, tetrazolio_viable_sin_defectos_certificado, tetrazolio_viable_defectos_leves_certificado, tetrazolio_viable_defectos_moderados_certificado, tetrazolio_viable_defectos_severos_certificado, tetrazolio_no_viables_certificado, tetrazolio_vigor_alto_certificado, tetrazolio_vigor_medio_certificado, tetrazolio_vigor_bajo_certificado, tetrazolio_danos_mecanicos_certificado, tetrazolio_danos_ambientes_certificado, tetrazolio_danos_chinches_certificado, tetrazolio_danos_fracturas_certificado, tetrazolio_danos_otros_certificado, tetrazolio_duras_certificado) VALUES (:tipo_certificado, :id_empresa, :id_usuario_certificado, :id_cliente_certificado, :id_especie_certificado, :id_cultivar_certificado, :marca_lote_certificado, :peso_certificado, :nro_envases_certificado, :fecha_muestreo_certificado, :otras_referencias_certificado, :precinto_certificado, :fecha_muestras_certificado, :fecha_finalizacion_ensayos_certificado, :nro_analisis_certificado, :pureza_semilla_pura_certificado, :materia_inerte_certificado, :pureza_otras_semillas_certificado, :pg_numero_dias_certificado, :pg_plantulas_normales_certificado, :pg_semillas_duras_certificado, :pg_semillas_frescas_certificado, :pg_plantulas_anormales_certificado, :pg_semillas_muertas_certificado, :pg_contenido_humedad_certificado, :pgc_numero_dias_certificado, :pgc_plantulas_normales_certificado, :pgc_semillas_duras_certificado, :pgc_semillas_frescas_certificado, :pgc_plantulas_anormales_certificado, :pgc_semillas_muertas_certificado, :vigor_nro_dias_certificado, :vigor_plantulas_normales_certificado, :ampara_totalidad_lote_certificado, :localidad_pais_certificado, :fecha_emision_certificado, :clase_materia_inerte_certificado, :otras_semillas_certificado, :hipoclorito_max_10_certificado, :bioensayo_enlist_certificado, :peroxidasa_positivas_certificado, :peroxidasa_negativas_certificado, :contam_hilo_cantidad_semillas_certificado, :contam_hilo_color_contaminante_certificado, :hipocotilo_variedad_certificado, :hipocotilo_color_contaminante_certificado, :otras_determinaciones_texto_certificado, :tetrazolio_detalle_certificado, :tetrazolio_viable_sin_defectos_certificado, :tetrazolio_viable_defectos_leves_certificado, :tetrazolio_viable_defectos_moderados_certificado, :tetrazolio_viable_defectos_severos_certificado, :tetrazolio_no_viables_certificado, :tetrazolio_vigor_alto_certificado, :tetrazolio_vigor_medio_certificado, :tetrazolio_vigor_bajo_certificado, :tetrazolio_danos_mecanicos_certificado, :tetrazolio_danos_ambientes_certificado, :tetrazolio_danos_chinches_certificado, :tetrazolio_danos_fracturas_certificado, :tetrazolio_danos_otros_certificado, :tetrazolio_duras_certificado)'
+                'INSERT INTO certificados (tipo_certificado,
+                    id_empresa,
+                    id_usuario_certificado,
+                    id_cliente_certificado,
+                    id_especie_certificado,
+                    id_cultivar_certificado,
+                    marca_lote_certificado,
+                    peso_certificado,
+                    nro_envases_certificado,
+                    fecha_muestreo_certificado,
+                    otras_referencias_certificado,
+                    precinto_certificado,
+                    fecha_muestras_certificado,
+                    fecha_finalizacion_ensayos_certificado,
+                    nro_analisis_certificado,
+                    pureza_semilla_pura_certificado,
+                    materia_inerte_certificado,
+                    pureza_otras_semillas_certificado,
+                    pg_numero_dias_certificado,
+                    pg_plantulas_normales_certificado,
+                    pg_semillas_duras_certificado,
+                    pg_semillas_frescas_certificado,
+                    pg_plantulas_anormales_certificado,
+                    pg_semillas_muertas_certificado,
+                    pg_contenido_humedad_certificado,
+                    pgc_numero_dias_certificado,
+                    pgc_plantulas_normales_certificado,
+                    pgc_semillas_duras_certificado,
+                    pgc_semillas_frescas_certificado,
+                    pgc_plantulas_anormales_certificado,
+                    pgc_semillas_muertas_certificado,
+                    vigor_nro_dias_certificado,
+                    vigor_plantulas_normales_certificado,
+                    energia_sin_tratamiento_certificado,
+                    energia_con_tratamiento_certificado,
+                    ampara_totalidad_lote_certificado,
+                    localidad_pais_certificado,
+                    fecha_emision_certificado,
+                    clase_materia_inerte_certificado,
+                    otras_semillas_certificado,
+                    hipoclorito_max_10_certificado,
+                    bioensayo_enlist_certificado,
+                    peroxidasa_positivas_certificado,
+                    peroxidasa_negativas_certificado,
+                    contam_hilo_cantidad_semillas_certificado,
+                    contam_hilo_color_contaminante_certificado,
+                    hipocotilo_variedad_certificado,
+                    hipocotilo_color_contaminante_certificado,
+                    otras_determinaciones_texto_certificado,
+                    tetrazolio_detalle_certificado,
+                    tetrazolio_viable_sin_defectos_certificado,
+                    tetrazolio_viable_defectos_leves_certificado,
+                    tetrazolio_viable_defectos_moderados_certificado,
+                    tetrazolio_viable_defectos_severos_certificado,
+                    tetrazolio_no_viables_certificado,
+                    tetrazolio_vigor_alto_certificado,
+                    tetrazolio_vigor_medio_certificado,
+                    tetrazolio_vigor_bajo_certificado,
+                    tetrazolio_danos_mecanicos_certificado,
+                    tetrazolio_danos_ambientes_certificado,
+                    tetrazolio_danos_chinches_certificado,
+                    tetrazolio_danos_fracturas_certificado,
+                    tetrazolio_danos_otros_certificado,
+                    tetrazolio_duras_certificado)
+                 VALUES (:tipo_certificado,
+                    :id_empresa,
+                    :id_usuario_certificado,
+                    :id_cliente_certificado,
+                    :id_especie_certificado,
+                    :id_cultivar_certificado,
+                    :marca_lote_certificado,
+                    :peso_certificado,
+                    :nro_envases_certificado,
+                    :fecha_muestreo_certificado,
+                    :otras_referencias_certificado,
+                    :precinto_certificado,
+                    :fecha_muestras_certificado,
+                    :fecha_finalizacion_ensayos_certificado,
+                    :nro_analisis_certificado,
+                    :pureza_semilla_pura_certificado,
+                    :materia_inerte_certificado,
+                    :pureza_otras_semillas_certificado,
+                    :pg_numero_dias_certificado,
+                    :pg_plantulas_normales_certificado,
+                    :pg_semillas_duras_certificado,
+                    :pg_semillas_frescas_certificado,
+                    :pg_plantulas_anormales_certificado,
+                    :pg_semillas_muertas_certificado,
+                    :pg_contenido_humedad_certificado,
+                    :pgc_numero_dias_certificado,
+                    :pgc_plantulas_normales_certificado,
+                    :pgc_semillas_duras_certificado,
+                    :pgc_semillas_frescas_certificado,
+                    :pgc_plantulas_anormales_certificado,
+                    :pgc_semillas_muertas_certificado,
+                    :vigor_nro_dias_certificado,
+                    :vigor_plantulas_normales_certificado,
+                    :energia_sin_tratamiento_certificado,
+                    :energia_con_tratamiento_certificado,
+                    :ampara_totalidad_lote_certificado,
+                    :localidad_pais_certificado,
+                    :fecha_emision_certificado,
+                    :clase_materia_inerte_certificado,
+                    :otras_semillas_certificado,
+                    :hipoclorito_max_10_certificado,
+                    :bioensayo_enlist_certificado,
+                    :peroxidasa_positivas_certificado,
+                    :peroxidasa_negativas_certificado,
+                    :contam_hilo_cantidad_semillas_certificado,
+                    :contam_hilo_color_contaminante_certificado,
+                    :hipocotilo_variedad_certificado,
+                    :hipocotilo_color_contaminante_certificado,
+                    :otras_determinaciones_texto_certificado,
+                    :tetrazolio_detalle_certificado,
+                    :tetrazolio_viable_sin_defectos_certificado,
+                    :tetrazolio_viable_defectos_leves_certificado,
+                    :tetrazolio_viable_defectos_moderados_certificado,
+                    :tetrazolio_viable_defectos_severos_certificado,
+                    :tetrazolio_no_viables_certificado,
+                    :tetrazolio_vigor_alto_certificado,
+                    :tetrazolio_vigor_medio_certificado,
+                    :tetrazolio_vigor_bajo_certificado,
+                    :tetrazolio_danos_mecanicos_certificado,
+                    :tetrazolio_danos_ambientes_certificado,
+                    :tetrazolio_danos_chinches_certificado,
+                    :tetrazolio_danos_fracturas_certificado,
+                    :tetrazolio_danos_otros_certificado,
+                    :tetrazolio_duras_certificado)'
             );
             $statement->execute([
                 ':tipo_certificado' => $certForm['tipo_certificado'],
@@ -383,6 +527,8 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
                 ':pgc_semillas_muertas_certificado' => $certForm['pgc_semillas_muertas_certificado'] !== '' ? (float)$certForm['pgc_semillas_muertas_certificado'] : null,
                 ':vigor_nro_dias_certificado' => $certForm['vigor_nro_dias_certificado'] !== '' ? (int)$certForm['vigor_nro_dias_certificado'] : null,
                 ':vigor_plantulas_normales_certificado' => $certForm['vigor_plantulas_normales_certificado'] !== '' ? (float)$certForm['vigor_plantulas_normales_certificado'] : null,
+                ':energia_sin_tratamiento_certificado' => $certForm['energia_sin_tratamiento_certificado'] !== '' ? (float) $certForm['energia_sin_tratamiento_certificado'] : null,
+                ':energia_con_tratamiento_certificado' => $certForm['energia_con_tratamiento_certificado'] !== '' ? (float) $certForm['energia_con_tratamiento_certificado'] : null,
                 ':ampara_totalidad_lote_certificado' => $certForm['ampara_totalidad_lote_certificado'],
                 ':localidad_pais_certificado' => $certForm['localidad_pais_certificado'] !== '' ? $certForm['localidad_pais_certificado'] : null,
                 ':fecha_emision_certificado' => $certForm['fecha_emision_certificado'] !== '' ? $certForm['fecha_emision_certificado'] : null,
@@ -464,6 +610,8 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
                 'pgc_semillas_muertas_certificado' => '',
                 'vigor_nro_dias_certificado' => '',
                 'vigor_plantulas_normales_certificado' => '',
+                'energia_sin_tratamiento_certificado' => '',
+                'energia_con_tratamiento_certificado' => '',
                 'id_otras_determinaciones_certificado' => [],
                 'otras_determinaciones_texto_certificado' => '',
                 'ampara_totalidad_lote_certificado' => 'N',

@@ -59,6 +59,28 @@ prueba aisladas, que se eliminan al finalizar; no modifica los datos del laborat
 
 ## Certificado general
 
+El poder germinativo sin curar o sin tratamiento corresponde al **certificado
+INASE**; el poder germinativo curado permanece en el certificado general. Los
+resultados sin tratar ya guardados en certificados generales históricos siguen
+apareciendo al regenerar su PDF. Al importar poder germinativo se selecciona
+manualmente el boletín; «aplica pretratamiento: sí» identifica el ensayo curado
+y «no» el ensayo sin tratamiento.
+
+Las energías germinativas con y sin tratamiento se informan en campos separados
+del certificado general, usando el promedio de plántulas normales del primer
+conteo. Se precargan desde boletines finalizados con primer conteo completo;
+si hay varios boletines coincidentes se debe elegir uno manualmente. El tratamiento
+se identifica con «aplica pretratamiento»; conviene revisar ese dato en boletines
+históricos antes de importarlos. La precarga automática solo incluye las energías
+solicitadas en el ingreso.
+
+Antes de desplegar esta versión, ejecutar una sola vez
+[2026-12-02_certificado_energia.sql](database/migrations/2026-12-02_certificado_energia.sql)
+en la base de datos. La migración agrega los campos de energía sin alterar
+certificados anteriores.
+`php tests/certificado_energia_test.php` verifica la migración y el guardado con
+tablas temporales, además de la selección de boletines y los resultados del PDF.
+
 En los listados de certificados general, INASE y tetrazolio se puede eliminar un
 certificado con confirmación. También se elimina su PDF guardado en el servidor;
 los ingresos y boletines de origen no se modifican. Las copias ya descargadas o

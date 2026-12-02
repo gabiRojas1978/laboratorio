@@ -12,7 +12,7 @@ if (
     try {
         $ingresoCertificado = libro_ingreso_para_certificado($_GET['ingreso_id'], current_empresa_id());
         $seleccion = [];
-        foreach (['germinacion', 'germinacion_curado', 'pureza', 'peso', 'malezas', 'tetrazolio', 'cold_test', 'envejecimiento'] as $fuente) {
+        foreach (['germinacion', 'germinacion_curado', 'energia', 'energia_curada', 'pureza', 'peso', 'malezas', 'tetrazolio', 'cold_test', 'envejecimiento'] as $fuente) {
             if (isset($_GET['boletin_' . $fuente]) && $_GET['boletin_' . $fuente] !== '') {
                 $seleccion[$fuente] = $_GET['boletin_' . $fuente];
             }

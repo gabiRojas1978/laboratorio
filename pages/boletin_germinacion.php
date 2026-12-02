@@ -240,6 +240,9 @@ try {
                 <input class="form-check-input" type="radio" id="germ_pretratamiento_no" name="pretratamiento_aplica" value="no" <?php echo $boletinGerminacionForm['pretratamiento_aplica'] === 'no' ? 'checked' : ''; ?> required>
                 <label class="form-check-label" for="germ_pretratamiento_no">NO</label>
             </div>
+            <?php if ($boletinGerminacionTipo === 'germinacion'): ?>
+                <div class="form-text">Para certificados, sí identifica semilla con tratamiento (curada); no, sin tratamiento.</div>
+            <?php endif; ?>
         </div>
         <div class="col-md-3">
             <label for="germ_pretratamiento_desde" class="form-label">Desde</label>

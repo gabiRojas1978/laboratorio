@@ -124,6 +124,13 @@ try {
     <?php foreach ($certPrecargaAvisos ?? [] as $aviso): ?>
         <div class="alert alert-info"><?php echo htmlspecialchars($aviso, ENT_QUOTES, 'UTF-8'); ?></div>
     <?php endforeach; ?>
+    <?php $ingresoPrecargaId = filter_var($_GET['ingreso_id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]); ?>
+    <?php if ($page === 'CertificadoINASE' && isset($_GET['auto']) && $ingresoPrecargaId !== false && array_filter($certPrecargaAvisos ?? [], static fn (string $aviso): bool => str_contains($aviso, 'Selecciona manualmente el boletín de poder germinativo')) !== []): ?>
+        <p><a class="btn btn-outline-brand" href="/index.php?page=libro_ingreso_certificado&amp;tipo=CertificadoINASE&amp;ingreso_id=<?php echo $ingresoPrecargaId; ?>">Seleccionar boletín sin tratamiento</a></p>
+    <?php endif; ?>
+    <?php if ($page === 'Certificadogeneral' && isset($_GET['auto']) && $ingresoPrecargaId !== false && array_filter($certPrecargaAvisos ?? [], static fn (string $aviso): bool => str_contains($aviso, 'Hay varios boletines que coinciden para "Energía')) !== []): ?>
+        <p><a class="btn btn-outline-brand" href="/index.php?page=libro_ingreso_certificado&amp;tipo=Certificadogeneral&amp;ingreso_id=<?php echo $ingresoPrecargaId; ?>">Seleccionar boletín de energía</a></p>
+    <?php endif; ?>
 
     <?php foreach ($errors as $error): ?>
         <div class="alert alert-danger"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></div>
@@ -380,8 +387,9 @@ try {
                 <input type="number" class="form-control" id="pureza_otras_semillas_certificado" name="pureza_otras_semillas_certificado" step="0.01" min="0" value="<?php echo htmlspecialchars($certForm['pureza_otras_semillas_certificado'], ENT_QUOTES, 'UTF-8'); ?>">
             </div>
 
+            <?php if ($page === 'CertificadoINASE'): ?>
             <hr class="my-4">
-            <h5><?php echo $page === 'CertificadoINASE' ? 'Germinación' : 'Poder Germinativo'; ?></h5>
+            <h5>Poder Germinativo sin tratamiento</h5>
 
             <div class="col-md-2">
                 <label for="pg_numero_dias_certificado" class="form-label">Días</label>
@@ -412,6 +420,7 @@ try {
                 <label for="pg_semillas_muertas_certificado" class="form-label">Semillas muertas</label>
                 <input type="number" class="form-control" id="pg_semillas_muertas_certificado" name="pg_semillas_muertas_certificado" step="0.01" min="0" value="<?php echo htmlspecialchars($certForm['pg_semillas_muertas_certificado'], ENT_QUOTES, 'UTF-8'); ?>">
             </div>
+            <?php endif; ?>
 
             <div class="col-12">
                 <label for="pg_contenido_humedad_certificado" class="form-label"><?php echo $page === 'Certificadogeneral' ? 'Contenido humedad (%) — Higrómetro Delver' : 'Contenido humedad (%)'; ?></label>
@@ -479,6 +488,16 @@ try {
             </div>
 
             <?php if ($page === 'Certificadogeneral'): ?>
+                <hr class="my-4">
+                <h5>Energía germinativa: primer conteo</h5>
+                <div class="col-md-6">
+                    <label for="energia_sin_tratamiento_certificado" class="form-label">Sin tratamiento (%)</label>
+                    <input type="number" step="0.01" min="0" max="100" class="form-control" id="energia_sin_tratamiento_certificado" name="energia_sin_tratamiento_certificado" value="<?php echo htmlspecialchars($certForm['energia_sin_tratamiento_certificado'], ENT_QUOTES, 'UTF-8'); ?>">
+                </div>
+                <div class="col-md-6">
+                    <label for="energia_con_tratamiento_certificado" class="form-label">Con tratamiento / curado (%)</label>
+                    <input type="number" step="0.01" min="0" max="100" class="form-control" id="energia_con_tratamiento_certificado" name="energia_con_tratamiento_certificado" value="<?php echo htmlspecialchars($certForm['energia_con_tratamiento_certificado'], ENT_QUOTES, 'UTF-8'); ?>">
+                </div>
                 <div class="col-md-6">
                     <label for="hipoclorito_max_10_certificado" class="form-label">Hipoclorito max 10%:</label>
                     <input type="text" class="form-control" id="hipoclorito_max_10_certificado" name="hipoclorito_max_10_certificado" maxlength="255" value="<?php echo htmlspecialchars($certForm['hipoclorito_max_10_certificado'], ENT_QUOTES, 'UTF-8'); ?>">

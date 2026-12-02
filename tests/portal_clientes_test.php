@@ -5,7 +5,7 @@ declare(strict_types=1);
 $caso = $argv[1] ?? '';
 if ($caso === '') {
     $casos = ['consultas', 'alta_usuario', 'editar_usuario', 'cliente_ajeno', 'login', 'login_sin_cliente',
-        'index_usuarios', 'index_usuario_editar', 'index_pdf_real',
+        'index_usuarios', 'index_usuario_editar', 'index_pdf_real', 'index_certificado_general', 'index_certificado_inase',
         'index_tipo_todos',
         'publicar', 'retirar', 'publicar_ajeno', 'publicar_token', 'index_cliente', 'index_interno',
         'index_post', 'index_admin', 'index_pdf_legacy', 'sesion_desactivada', 'sesion_cliente_eliminado',
@@ -195,6 +195,12 @@ register_shutdown_function(static function () use ($connection, $caso, $ids, &$e
                 comprobar_portal(str_contains($output, 'value="" selected>Todos</option>'), 'No se seleccionó Todos en el filtro.');
                 comprobar_portal(str_contains($output, 'DOC-pureza'), 'Todos no listó el boletín del cliente seleccionado.');
                 comprobar_portal(str_contains($output, 'OCULTO-202'), 'Todos no listó el certificado del cliente seleccionado.');
+            } elseif (in_array($caso, ['index_certificado_general', 'index_certificado_inase'], true)) {
+                $esInase = $caso === 'index_certificado_inase';
+                comprobar_portal(str_contains($output, 'name="pg_plantulas_normales_certificado"') === $esInase, 'El poder germinativo sin tratamiento debe ofrecerse solo en INASE.');
+                comprobar_portal(str_contains($output, 'name="pgc_plantulas_normales_certificado"') !== $esInase, 'El poder germinativo curado debe permanecer en el certificado general.');
+                comprobar_portal(str_contains($output, 'name="energia_sin_tratamiento_certificado"') !== $esInase && str_contains($output, 'name="energia_con_tratamiento_certificado"') !== $esInase, 'Las dos energías deben aparecer solo en el certificado general.');
+                comprobar_portal(str_contains($output, 'name="pg_contenido_humedad_certificado"'), 'Ambos certificados deben conservar el contenido de humedad.');
             } elseif (in_array($caso, ['index_usuarios', 'index_usuario_editar'], true)) {
                 comprobar_portal(str_contains($output, 'Tipo de acceso') && str_contains($output, 'Cliente asociado'), 'No se mostraron los campos para cuentas de cliente.');
                 if ($caso === 'index_usuario_editar') {
@@ -240,6 +246,10 @@ if (str_starts_with($caso, 'index_') || str_starts_with($caso, 'sesion_')) {
     $_GET = ['page' => 'portal_clientes'];
     if ($caso === 'index_interno') {
         $_SESSION['user']['id'] = 4;
+    } elseif (in_array($caso, ['index_certificado_general', 'index_certificado_inase'], true)) {
+        $_SESSION['user']['id'] = 4;
+        portal_test_insert('especies', ['id_especie' => 1, 'id_empresa' => 1, 'nombre_especie' => 'Especie de prueba']);
+        $_GET = ['page' => $caso === 'index_certificado_inase' ? 'CertificadoINASE' : 'Certificadogeneral'];
     } elseif ($caso === 'index_tipo_todos') {
         $_SESSION['user']['id'] = 4;
         $_GET = ['page' => 'portal_clientes', 'tipo_documento' => '', 'cliente' => '1'];

@@ -5,6 +5,19 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/format_helpers.php';
 require_once __DIR__ . '/../includes/certificado_pdf.php';
 
+$sinPg = certificate_germinacion_columnas(['tipo_certificado' => 'certificadogeneral', 'pg_contenido_humedad_certificado' => '15']);
+if ($sinPg !== ['', '', '']) {
+    throw new RuntimeException('Un certificado general nuevo no debe incluir germinación sin tratamiento.');
+}
+$inasePg = certificate_germinacion_columnas(['tipo_certificado' => 'certificadoinase', 'pg_plantulas_normales_certificado' => '0']);
+if (!str_contains($inasePg[0], 'PODER GERMINATIVO SIN TRATAMIENTO') || !str_contains($inasePg[2], '>0<')) {
+    throw new RuntimeException('INASE debe mostrar el ensayo sin tratamiento, incluidos los resultados cero.');
+}
+$generalHistorico = certificate_germinacion_columnas(['tipo_certificado' => 'certificadogeneral', 'pg_plantulas_normales_certificado' => '91.25']);
+if (!str_contains($generalHistorico[0], 'PODER GERMINATIVO') || !str_contains($generalHistorico[2], '>91.25<')) {
+    throw new RuntimeException('El PDF general histórico debe conservar el resultado previamente guardado.');
+}
+
 $emptyFields = [
     'hipoclorito_max_10_certificado' => '',
     'peroxidasa_positivas_certificado' => null,
@@ -20,6 +33,8 @@ if (certificate_optional_results_html($emptyFields) !== '') {
 }
 
 $filledFields = [
+    'energia_sin_tratamiento_certificado' => '0',
+    'energia_con_tratamiento_certificado' => '73.5',
     'hipoclorito_max_10_certificado' => '',
     'peroxidasa_positivas_certificado' => '0',
     'peroxidasa_negativas_certificado' => '',
@@ -31,6 +46,8 @@ $filledFields = [
 $html = certificate_optional_results_html($filledFields);
 
 foreach ([
+    'Energía germinativa sin tratamiento: <span class="line-value">0%</span>',
+    'Energía germinativa con tratamiento: <span class="line-value">73.5%</span>',
     'Peroxidasa - Positivas (%): <span class="line-value">0%</span>',
     'Contam. x hilo (250gr) - Cantidad de semillas (%): <span class="line-value">12.5%</span>',
     'Contam. x hilo (250gr) - Color contaminante: <span class="line-value">&lt;rojo&gt;</span>',

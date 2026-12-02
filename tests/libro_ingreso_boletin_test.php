@@ -154,6 +154,7 @@ verificar(libro_ingreso_boletines_disponibles([
     'Energia Germinativa - 1° Conteo', 'Poder Germinativo',
     'Energia Germinativa - 1° Conteo Con tratamiento', 'Poder germinativo Con tratamiento',
 ]) === ['boletin_germinacion'], 'Todas las determinaciones germinativas deben habilitar un unico boletin.');
+verificar(libro_ingreso_boletines_disponibles(['Energia Germinativo- 1ª Conteo Con tratamiento']) === ['boletin_germinacion'], 'El nombre real del catálogo debe habilitar el boletín de energía con tratamiento.');
 verificar(libro_ingreso_boletines_disponibles([' Peso de 1000 SEMILLAS ']) === ['boletin_peso_1000_semillas'], 'Debe tolerar mayusculas y espacios.');
 verificar(libro_ingreso_boletines_disponibles(['Energía Germinativa - 1° Conteo']) === ['boletin_germinacion'], 'Debe tolerar acentos.');
 verificar(libro_ingreso_boletines_disponibles(['Cold Test-Vigor', 'Vigor por Envejecimiento Acelerado']) === [
