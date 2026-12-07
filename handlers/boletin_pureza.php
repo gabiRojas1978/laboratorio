@@ -47,6 +47,7 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     $boletinPurezaForm['id_cliente'] = trim((string) ($_POST['id_cliente'] ?? ''));
     $boletinPurezaForm['id_especie'] = trim((string) ($_POST['id_especie'] ?? ''));
     $boletinPurezaForm['analisis_nro'] = trim((string) ($_POST['analisis_nro'] ?? ''));
+    $boletinPurezaForm['muestra_nro'] = trim((string) ($_POST['muestra_nro'] ?? ''));
     $boletinPurezaForm['fecha_analisis'] = trim((string) ($_POST['fecha_analisis'] ?? ''));
     $boletinPurezaForm['analista'] = trim((string) ($_POST['analista'] ?? ''));
     $boletinPurezaForm['peso_inicial'] = trim((string) ($_POST['peso_inicial'] ?? ''));
@@ -106,8 +107,8 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     if ($boletinPurezaForm['analisis_nro'] === '') {
         $errors[] = 'El número de análisis es obligatorio.';
     }
-    if (strlen($boletinPurezaForm['analisis_nro']) > 100 || strlen($boletinPurezaForm['analista']) > 150) {
-        $errors[] = 'El número de análisis admite 100 caracteres y el analista 150.';
+    if (strlen($boletinPurezaForm['analisis_nro']) > 100 || strlen($boletinPurezaForm['muestra_nro']) > 100 || strlen($boletinPurezaForm['analista']) > 150) {
+        $errors[] = 'Los números de análisis y muestra admiten 100 caracteres y el analista 150.';
     }
     if (strlen($boletinPurezaForm['otras_determinaciones_texto']) > 255) {
         $errors[] = 'La determinación libre admite hasta 255 caracteres.';
@@ -168,8 +169,8 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
         try {
             db()->beginTransaction();
             $insert = db()->prepare(
-                'INSERT INTO boletines_pureza (id_empresa, id_cliente, id_usuario, id_especie, analisis_nro, fecha_analisis, analista, peso_inicial, peso_semilla_pura, peso_materia_inerte, peso_otras_semillas, peso_total, diferencia_peso, porcentaje_semilla_pura, porcentaje_materia_inerte, porcentaje_otras_semillas, observaciones, otras_determinaciones_texto)
-                 VALUES (:id_empresa, :id_cliente, :id_usuario, :id_especie, :analisis_nro, :fecha_analisis, :analista, :peso_inicial, :peso_semilla_pura, :peso_materia_inerte, :peso_otras_semillas, :peso_total, :diferencia_peso, :porcentaje_semilla_pura, :porcentaje_materia_inerte, :porcentaje_otras_semillas, :observaciones, :otras_determinaciones_texto)'
+                'INSERT INTO boletines_pureza (id_empresa, id_cliente, id_usuario, id_especie, analisis_nro, muestra_nro, fecha_analisis, analista, peso_inicial, peso_semilla_pura, peso_materia_inerte, peso_otras_semillas, peso_total, diferencia_peso, porcentaje_semilla_pura, porcentaje_materia_inerte, porcentaje_otras_semillas, observaciones, otras_determinaciones_texto)
+                 VALUES (:id_empresa, :id_cliente, :id_usuario, :id_especie, :analisis_nro, :muestra_nro, :fecha_analisis, :analista, :peso_inicial, :peso_semilla_pura, :peso_materia_inerte, :peso_otras_semillas, :peso_total, :diferencia_peso, :porcentaje_semilla_pura, :porcentaje_materia_inerte, :porcentaje_otras_semillas, :observaciones, :otras_determinaciones_texto)'
             );
             $parametrosCabecera = [
                 ':id_empresa' => current_empresa_id(),
@@ -177,6 +178,7 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
                 ':id_usuario' => $_SESSION['user']['id'] ?? null,
                 ':id_especie' => $especieId,
                 ':analisis_nro' => $boletinPurezaForm['analisis_nro'],
+                ':muestra_nro' => $boletinPurezaForm['muestra_nro'] !== '' ? $boletinPurezaForm['muestra_nro'] : null,
                 ':fecha_analisis' => $boletinPurezaForm['fecha_analisis'] !== '' ? $boletinPurezaForm['fecha_analisis'] : null,
                 ':analista' => $boletinPurezaForm['analista'] !== '' ? $boletinPurezaForm['analista'] : null,
                 ':peso_inicial' => round($calculos['peso_inicial'], 4),
@@ -238,6 +240,11 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
             $_SESSION['success_message'] = 'Boletín de Pureza física-botánica guardado correctamente.';
             header('Location: /index.php?page=boletin_pureza');
             exit;
+        } catch (InvalidArgumentException $exception) {
+            if (db()->inTransaction()) {
+                db()->rollBack();
+            }
+            $errors[] = $exception->getMessage();
         } catch (Throwable $throwable) {
             if (db()->inTransaction()) {
                 db()->rollBack();

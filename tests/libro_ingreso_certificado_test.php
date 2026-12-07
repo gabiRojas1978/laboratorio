@@ -38,6 +38,12 @@ final class CertificadoIngresoTestDb
     public array $params = [];
     public string $sql = '';
     public array $filas = [];
+    public array $vinculos = [7 => [
+        'boletin_germinacion' => 11, 'boletin_germinacion_curado' => 12, 'boletin_pureza' => 21,
+        'boletin_peso_1000_semillas' => 31, 'boletin_malezas' => 41,
+        'boletin_tetrazolio' => 51, 'boletin_tetrazolio_soja' => 61,
+        'boletin_cold_test' => 11, 'boletin_envejecimiento_acelerado' => 11,
+    ]];
     public array $determinaciones = [];
     public bool $fallar = false;
 
@@ -75,11 +81,17 @@ final class CertificadoIngresoTestDb
         if (str_contains($this->sql, 'FROM boletin_malezas_especies')) {
             return [['especie_latin' => 'Lolium', 'numero_semillas' => 0]];
         }
+        if (str_contains($this->sql, 'FROM boletin_tetrazolio_soja_repeticiones')) {
+            $repeticion = array_fill_keys(array_keys(boletin_tetrazolio_soja_campos_repeticion()), 0);
+            $repeticion['viables_sin_defectos'] = 180;
+            $repeticion['no_viables'] = 20;
+            return array_fill(0, 4, $repeticion);
+        }
         verificar(str_contains($this->sql, 'id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie <=> :id_especie'), 'Debe aislar empresa, cliente y especie.');
         verificar($this->params[':id_empresa'] === 4 && $this->params[':id_cliente'] === 12 && $this->params[':id_especie'] === 8, 'Parametros de aislamiento incorrectos.');
-        if (!str_contains($this->sql, 'FROM boletines_pureza')) {
-            verificar(str_contains($this->sql, 'muestra_nro = :muestra') && $this->params[':muestra'] === '20260003', 'Debe filtrar por muestra.');
-        }
+        verificar(str_contains($this->sql, 'muestra_nro = :muestra') && $this->params[':muestra'] === '20260003', 'Debe filtrar por muestra.');
+        verificar(str_contains($this->sql, 'lb.id_libro_ingreso = :id_ingreso')
+            && str_contains($this->sql, 'lb.tipo_boletin = :tipo_vinculo'), 'Debe consultar el vínculo del ingreso.');
         if (str_contains($this->sql, 'FROM boletines_germinacion')) {
             verificar(
                 str_contains($this->sql, 'tipo_boletin = :tipo_boletin')
@@ -89,7 +101,9 @@ final class CertificadoIngresoTestDb
             verificar(str_contains($this->sql, "estado = 'finalizado'"), 'Solo debe ofrecer germinacion finalizada.');
         }
         foreach ($this->filas as $tabla => $filas) {
-            if (str_contains($this->sql, 'FROM ' . $tabla)) {
+            if (preg_match('/\bFROM ' . preg_quote($tabla, '/') . '\b/', $this->sql)) {
+                $vinculado = $this->vinculos[$this->params[':id_ingreso']][$this->params[':tipo_vinculo']] ?? null;
+                $filas = array_values(array_filter($filas, fn(array $fila): bool => $fila['id_origen'] === $vinculado));
                 if ($tabla === 'boletines_germinacion' && isset($this->params[':pretratamiento'])) {
                     $filas = array_values(array_filter($filas, fn(array $fila): bool => ($fila['pretratamiento_aplica'] ?? null) === $this->params[':pretratamiento']));
                 }
@@ -150,6 +164,7 @@ $testDb->filas = [
         'id_origen' => 51, 'fecha_origen' => '2026-10-09',
         'resultado_porcentaje' => '96.00', 'resultado_no_viables_porcentaje' => '4.00',
     ]],
+    'boletines_tetrazolio_soja' => [['id_origen' => 61, 'fecha_origen' => '2026-10-09']],
 ];
 
 verificar(libro_ingreso_para_certificado('7', 4) === $ingreso, 'Debe recuperar el ingreso propio.');
@@ -205,19 +220,29 @@ verificar($form['pgc_plantulas_normales_certificado'] === '97.00' && !isset($for
 verificar($form['pureza_semilla_pura_certificado'] === '99.12' && $form['materia_inerte_certificado'] === '0.88' && $form['pureza_otras_semillas_certificado'] === '0.00', 'Pureza debe respetar la precision del formulario.');
 verificar($form['clase_materia_inerte_certificado'] === 'Tierra' && $form['otras_semillas_certificado'] === 'Avena; Lolium: 0 semillas', 'Debe combinar los detalles sin perder ceros ni componentes.');
 verificar($form['otras_determinaciones_texto_certificado'] === 'Peso de 1000 semillas: 156.1234 g' && $form['peso_certificado'] === '', 'No debe confundir peso de mil semillas con peso del lote.');
-verificar($form['fecha_finalizacion_ensayos_certificado'] === '2026-10-12' && count($avisos) === 2, 'Debe usar ultima fecha e informar asociacion manual de Pureza.');
+verificar($form['fecha_finalizacion_ensayos_certificado'] === '2026-10-12' && count($avisos) === 1, 'Debe usar la última fecha de los boletines seleccionados.');
+
+$testDb->filas['boletines_pureza'][] = [
+    'id_origen' => 22, 'fecha_origen' => '2026-10-06',
+    'porcentaje_semilla_pura' => '80.0000', 'porcentaje_materia_inerte' => '10.0000', 'porcentaje_otras_semillas' => '10.0000',
+];
+[$purezaInase] = libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'CertificadoINASE', ['pureza' => '21']);
+verificar($purezaInase['pureza_semilla_pura_certificado'] === '99.12' && $purezaInase['materia_inerte_certificado'] === '0.88' && $purezaInase['pureza_otras_semillas_certificado'] === '0.00', 'INASE debe precargar los porcentajes del boletín vinculado.');
+rechazar(fn() => libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'CertificadoINASE', ['pureza' => '22']), 'No debe importar un boletín de pureza de otro ingreso.');
+[$sinVinculo] = libro_ingreso_seleccion_automatica(array_replace($ingreso, ['id_libro_ingreso' => 8]), 4, 'CertificadoINASE');
+verificar(!isset($sinVinculo['pureza']), 'Sin vínculo no debe precargar otro boletín de pureza coincidente.');
 
 [$inase] = libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'CertificadoINASE', ['germinacion' => '11']);
 verificar($inase['tipo_certificado'] === 'certificadoinase' && !isset($inase['pgc_plantulas_normales_certificado']), 'INASE no debe importar curado.');
 verificar($inase['pg_plantulas_normales_certificado'] === '95.25' && $inase['pg_semillas_duras_certificado'] === '0.00' && $inase['pg_numero_dias_certificado'] === '8', 'INASE debe importar el ensayo sin tratamiento con sus valores y días.');
 [$energia] = libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'Certificadogeneral', ['energia' => '11', 'energia_curada' => '12']);
-verificar($energia['energia_sin_tratamiento_certificado'] === '88.50' && $energia['energia_con_tratamiento_certificado'] === '92.00', 'Ambas energías deben provenir del primer conteo de su boletín.');
+verificar($energia['energia_sin_tratamiento_certificado'] === '88.50' && $energia['energia_con_tratamiento_certificado'] === '92.00', 'Cada energía debe provenir del boletín vinculado de su tratamiento.');
 rechazar(fn() => libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'Certificadogeneral', ['energia' => '12']), 'No debe importar una energía con tratamiento como sin tratamiento.');
 rechazar(fn() => libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'Certificadogeneral', ['energia_curada' => '11']), 'No debe importar una energía sin tratamiento como curada.');
 rechazar(fn() => libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'CertificadoINASE', ['germinacion' => '12']), 'INASE no debe importar poder germinativo curado.');
-[$tetra, $avisos] = libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'CertificadoTetrazolio', ['tetrazolio' => '51']);
-verificar($tetra['tetrazolio_no_viables_certificado'] === '4.00' && $tetra['tetrazolio_viable_sin_defectos_certificado'] === '' && $tetra['tetrazolio_vigor_alto_certificado'] === '', 'Tetrazolio no debe inventar categorias ni vigor.');
-verificar($tetra['id_cultivar_certificado'] === '' && $tetra['tetrazolio_detalle_certificado'] === $ingreso['lote_observaciones'] && str_contains($avisos[0], '96.00'), 'Tetrazolio debe mostrar detalle y total viable como referencia.');
+[$tetra] = libro_ingreso_importar_certificado($inicial, $ingreso, 4, 'CertificadoTetrazolio', ['tetrazolio_soja' => '61']);
+verificar($tetra['tetrazolio_no_viables_certificado'] === '10.00' && $tetra['tetrazolio_viable_sin_defectos_certificado'] === '90.00' && $tetra['tetrazolio_vigor_alto_certificado'] === '0.00', 'Tetrazolio debe importar las categorías de soja.');
+verificar($tetra['id_cultivar_certificado'] === '' && $tetra['tetrazolio_detalle_certificado'] === $ingreso['lote_observaciones'], 'Tetrazolio debe mostrar el detalle del ingreso.');
 
 [$largo, $avisos] = libro_ingreso_precargar_certificado($inicial, $ingreso, 'Certificadogeneral', [
     'malezas' => ['especies_halladas' => [['especie_latin' => str_repeat('x', 101), 'numero_semillas' => 1]]],
@@ -251,6 +276,7 @@ foreach ([
     verificar($certForm === $inicial && $errors === [], 'No debe sobrescribir POST ni precargar fuera de contexto.');
 }
 $logueado = true;
+$testDb->determinaciones = ['Poder Germinativo'];
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_GET = ['page' => 'CertificadoINASE', 'ingreso_id' => '7', 'boletin_germinacion' => '11'];
 $errors = [];
@@ -260,34 +286,34 @@ $_GET = ['page' => 'CertificadoINASE', 'ingreso_id' => '7', 'auto' => '1'];
 $certForm = $inicial;
 $errors = [];
 require __DIR__ . '/../handlers/libro_ingreso_certificado.php';
-verificar($errors === [] && !isset($certForm['pg_plantulas_normales_certificado']), 'La precarga automática no debe elegir poder germinativo sin selección manual.');
+verificar($errors === [] && $certForm['pg_plantulas_normales_certificado'] === '95.25', 'La precarga automática debe usar el poder germinativo vinculado.');
 verificar(
     $certForm['pureza_semilla_pura_certificado'] === '99.12'
-        && $certForm['otras_determinaciones_texto_certificado'] === 'Peso de 1000 semillas: 156.1234 g; Viabilidad por tetrazolio: 96.00 %; No viables por tetrazolio: 4.00 %',
+        && $certForm['otras_determinaciones_texto_certificado'] === 'Plántulas anormales: 2.00 %; Peso de 1000 semillas: 156.1234 g; Viabilidad por tetrazolio: 96.00 %; No viables por tetrazolio: 4.00 %',
     'La precarga automatica debe importar los boletines con coincidencia unica.'
-);
-verificar(
-    array_filter($certPrecargaAvisos, static fn(string $aviso): bool => str_contains($aviso, 'Selecciona manualmente el boletín de poder germinativo')) !== [],
-    'Debe pedir selección manual del poder germinativo.'
 );
 $candidatosGerminacion = $testDb->filas['boletines_germinacion'];
 $testDb->filas['boletines_germinacion'] = [$candidatosGerminacion[0]];
 [$seleccionAutomatica, $avisosAutomaticos] = libro_ingreso_seleccion_automatica($ingreso, 4, 'CertificadoINASE');
-verificar(!isset($seleccionAutomatica['germinacion']) && array_filter($avisosAutomaticos, static fn(string $aviso): bool => str_contains($aviso, 'selecciona manualmente') || str_contains($aviso, 'Selecciona manualmente')) !== [], 'Incluso un único boletín debe requerir confirmar que la muestra no fue curada.');
+verificar(($seleccionAutomatica['germinacion'] ?? null) === '11', 'Debe elegir el boletín de germinación vinculado.');
 $testDb->filas['boletines_germinacion'] = $candidatosGerminacion;
 $testDb->determinaciones = ['Energia Germinativa - 1° Conteo', 'Energia Germinativo- 1ª Conteo Con tratamiento'];
 [$seleccionEnergia] = libro_ingreso_seleccion_automatica($ingreso, 4, 'Certificadogeneral');
-verificar(($seleccionEnergia['energia'] ?? null) === '11' && ($seleccionEnergia['energia_curada'] ?? null) === '12', 'La selección automática debe distinguir tratamiento en ambas energías solicitadas.');
+verificar(($seleccionEnergia['energia'] ?? null) === '11' && ($seleccionEnergia['energia_curada'] ?? null) === '12', 'Debe elegir ambos boletines vinculados según su tratamiento.');
 $testDb->determinaciones = ['Energia Germinativa - 1° Conteo'];
 [$seleccionEnergia] = libro_ingreso_seleccion_automatica($ingreso, 4, 'Certificadogeneral');
-verificar(($seleccionEnergia['energia'] ?? null) === '11' && !isset($seleccionEnergia['energia_curada']), 'No debe importar energía no solicitada.');
+verificar(($seleccionEnergia['energia'] ?? null) === '11' && !isset($seleccionEnergia['energia_curada']) && !isset($seleccionEnergia['germinacion_curado']), 'No debe importar ensayos germinativos no solicitados.');
+$testDb->determinaciones = ['Poder germinativo con tratamiento', 'Energía Germinativo- 1ª Conteo Con tratamiento'];
+[$seleccionCurada] = libro_ingreso_seleccion_automatica($ingreso, 4, 'Certificadogeneral');
+verificar(($seleccionCurada['germinacion_curado'] ?? null) === '12' && ($seleccionCurada['energia_curada'] ?? null) === '12', 'Debe precargar los dos resultados solicitados del boletín tratado.');
+$testDb->determinaciones = ['Energia Germinativa - 1° Conteo'];
 $testDb->filas['boletines_germinacion'][0]['primer_conteo_completo'] = false;
 [$seleccionEnergia, $avisosEnergia] = libro_ingreso_seleccion_automatica($ingreso, 4, 'Certificadogeneral');
 verificar(!isset($seleccionEnergia['energia']) && array_filter($avisosEnergia, fn(string $aviso): bool => str_contains($aviso, 'primer conteo completo')) !== [], 'Debe informar que el primer conteo está incompleto.');
 $testDb->filas['boletines_germinacion'] = $candidatosGerminacion;
 $testDb->filas['boletines_germinacion'][] = array_replace($candidatosGerminacion[0], ['id_origen' => 13]);
-[$seleccionEnergia, $avisosEnergia] = libro_ingreso_seleccion_automatica($ingreso, 4, 'Certificadogeneral');
-verificar(!isset($seleccionEnergia['energia']) && array_filter($avisosEnergia, fn(string $aviso): bool => str_contains($aviso, 'Hay varios boletines que coinciden para "Energía')) !== [], 'Si hay varias energías coincidentes debe solicitar selección manual.');
+[$seleccionEnergia] = libro_ingreso_seleccion_automatica($ingreso, 4, 'Certificadogeneral');
+verificar(($seleccionEnergia['energia'] ?? null) === '11', 'Debe ignorar otros boletines aunque coincidan por muestra.');
 $testDb->filas['boletines_germinacion'] = $candidatosGerminacion;
 $testDb->determinaciones = [];
 $_GET = ['page' => 'Certificadogeneral', 'ingreso_id' => '7', 'boletin_germinacion' => '999'];

@@ -41,6 +41,11 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
         if ($boletinMalezasEditId !== null) {
             boletin_edicion_cabecera('malezas', $boletinMalezasEditId);
         }
+    } catch (InvalidArgumentException $exception) {
+        if (db()->inTransaction()) {
+            db()->rollBack();
+        }
+        $errors[] = $exception->getMessage();
     } catch (Throwable $throwable) {
         $errors[] = 'El boletín a editar no es válido o no pertenece a la empresa activa.';
     }

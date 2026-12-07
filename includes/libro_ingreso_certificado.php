@@ -23,7 +23,7 @@ function libro_ingreso_fuentes_certificado(string $pagina): array
         throw new InvalidArgumentException('El tipo de certificado seleccionado no es válido.');
     }
     if ($pagina === 'CertificadoTetrazolio') {
-        return ['tetrazolio' => 'Tetrazolio'];
+        return ['tetrazolio_soja' => 'Tetrazolio de soja'];
     }
     $fuentes = [];
     if ($pagina === 'Certificadogeneral') {
@@ -34,7 +34,7 @@ function libro_ingreso_fuentes_certificado(string $pagina): array
         $fuentes['germinacion'] = 'Poder germinativo sin tratamiento';
     }
     $fuentes += [
-        'pureza' => 'Pureza física-botánica (verifica N° de análisis y fecha)',
+        'pureza' => 'Pureza física-botánica',
         'peso' => 'Peso de 1000 semillas',
         'malezas' => 'Otras especies en número',
     ];
@@ -69,6 +69,7 @@ function libro_ingreso_certificado_directo_destino(array $determinaciones): ?str
         'Peroxidasa en semilla de soja' => 'Certificadogeneral',
         'Test de Lavandina- Evaluacion de daño Mecanico' => 'Certificadogeneral',
         'Viabilidad por tetrazolio-Soja' => 'CertificadoTetrazolio',
+        'Vigor por tetrazolio Soja' => 'CertificadoTetrazolio',
     ];
     $destinos = [];
     foreach ($determinaciones as $determinacion) {
@@ -84,39 +85,33 @@ function libro_ingreso_seleccion_automatica(array $ingreso, int $empresa, string
 {
     $seleccion = [];
     $avisos = [];
-    $energiasSolicitadas = [];
-    if ($pagina === 'Certificadogeneral') {
+    $germinacionesSolicitadas = [];
+    if ($pagina !== 'CertificadoTetrazolio') {
         $statement = db()->prepare(
             'SELECT d.nombre_determinacion_libro FROM libro_ingreso_determinaciones lid
              INNER JOIN determinaciones_libro_ingreso d ON d.id_determinacion_libro = lid.id_determinacion_libro AND d.id_empresa = :id_empresa
              WHERE lid.id_libro_ingreso = :id_ingreso'
         );
         $statement->execute([':id_empresa' => $empresa, ':id_ingreso' => $ingreso['id_libro_ingreso']]);
-        $determinaciones = $statement->fetchAll(PDO::FETCH_COLUMN);
-        $energiasSolicitadas = [
-            'energia' => in_array('Energia Germinativa - 1° Conteo', $determinaciones, true),
-            'energia_curada' => in_array('Energia Germinativo- 1ª Conteo Con tratamiento', $determinaciones, true),
+        $determinaciones = array_map('libro_ingreso_normalizar_determinacion', $statement->fetchAll(PDO::FETCH_COLUMN));
+        $germinacionesSolicitadas = [
+            'germinacion' => in_array('poder germinativo', $determinaciones, true),
+            'germinacion_curado' => in_array('poder germinativo con tratamiento', $determinaciones, true),
+            'energia' => in_array('energia germinativa - 1° conteo', $determinaciones, true),
+            'energia_curada' => in_array('energia germinativo- 1ª conteo con tratamiento', $determinaciones, true)
+                || in_array('energia germinativa - 1° conteo con tratamiento', $determinaciones, true),
         ];
     }
     foreach (libro_ingreso_fuentes_certificado($pagina) as $fuente => $label) {
-        if ($fuente === 'germinacion_curado') {
-            continue;
-        }
-        if (isset($energiasSolicitadas[$fuente]) && !$energiasSolicitadas[$fuente]) {
+        if (isset($germinacionesSolicitadas[$fuente]) && !$germinacionesSolicitadas[$fuente]) {
             continue;
         }
         $candidatos = libro_ingreso_candidatos_certificado($ingreso, $empresa, $fuente);
-        if ($fuente === 'germinacion') {
-            if ($candidatos !== []) {
-                $avisos[] = 'Selecciona manualmente el boletín de poder germinativo sin tratamiento desde el ingreso o completa sus resultados.';
-            }
-            continue;
-        }
         if (count($candidatos) === 1) {
             $seleccion[$fuente] = (string) $candidatos[0]['id_origen'];
         } elseif (count($candidatos) > 1) {
             $avisos[] = 'Hay varios boletines que coinciden para "' . $label . '"; no se importó ninguno automáticamente.';
-        } elseif (isset($energiasSolicitadas[$fuente])) {
+        } elseif (in_array($fuente, ['energia', 'energia_curada'], true)) {
             $avisos[] = 'No hay un boletín finalizado con primer conteo completo para "' . $label . '".';
         }
     }
@@ -126,33 +121,36 @@ function libro_ingreso_seleccion_automatica(array $ingreso, int $empresa, string
 function libro_ingreso_candidatos_certificado(array $ingreso, int $empresa, string $fuente): array
 {
     $tablas = [
-        'germinacion' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
-        'germinacion_curado' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
-        'energia' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
-        'energia_curada' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
-        'cold_test' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
-        'envejecimiento' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo'],
-        'pureza' => ['boletines_pureza', 'id_boletin_pureza', 'fecha_analisis'],
-        'peso' => ['boletines_peso_1000_semillas', 'id_boletin_peso', 'fecha_boletin'],
-        'malezas' => ['boletines_malezas', 'id_boletin_malezas', 'fecha_analisis'],
-        'tetrazolio' => ['boletines_tetrazolio', 'id_boletin_tetrazolio', 'fecha_finalizacion'],
+        'germinacion' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo', 'boletin_germinacion'],
+        'germinacion_curado' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo', 'boletin_germinacion_curado'],
+        'energia' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo', 'boletin_germinacion'],
+        'energia_curada' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo', 'boletin_germinacion_curado'],
+        'cold_test' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo', 'boletin_cold_test'],
+        'envejecimiento' => ['boletines_germinacion', 'id_boletin_germinacion', 'fecha_segundo_conteo', 'boletin_envejecimiento_acelerado'],
+        'pureza' => ['boletines_pureza', 'id_boletin_pureza', 'fecha_analisis', 'boletin_pureza'],
+        'peso' => ['boletines_peso_1000_semillas', 'id_boletin_peso', 'fecha_boletin', 'boletin_peso_1000_semillas'],
+        'malezas' => ['boletines_malezas', 'id_boletin_malezas', 'fecha_analisis', 'boletin_malezas'],
+        'tetrazolio' => ['boletines_tetrazolio', 'id_boletin_tetrazolio', 'fecha_finalizacion', 'boletin_tetrazolio'],
+        'tetrazolio_soja' => ['boletines_tetrazolio_soja', 'id_boletin_tetrazolio_soja', 'fecha_analisis', 'boletin_tetrazolio_soja'],
     ];
     if (!isset($tablas[$fuente])) {
         throw new InvalidArgumentException('El tipo de boletín seleccionado no es válido.');
     }
-    [$tabla, $clave, $fecha] = $tablas[$fuente];
+    [$tabla, $clave, $fecha, $tipoVinculo] = $tablas[$fuente];
     $sql = "SELECT *, $clave AS id_origen, $fecha AS fecha_origen FROM $tabla
-            WHERE id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie <=> :id_especie";
+            WHERE id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie <=> :id_especie
+              AND muestra_nro = :muestra
+              AND EXISTS (SELECT 1 FROM libro_ingreso_boletines lb
+                          WHERE lb.id_libro_ingreso = :id_ingreso AND lb.tipo_boletin = :tipo_vinculo
+                            AND lb.id_boletin = $tabla.$clave)";
     $params = [
         ':id_empresa' => $empresa,
         ':id_cliente' => $ingreso['id_cliente'],
         ':id_especie' => $ingreso['id_especie'],
+        ':muestra' => $ingreso['nro_muestra'],
+        ':id_ingreso' => $ingreso['id_libro_ingreso'],
+        ':tipo_vinculo' => $tipoVinculo,
     ];
-    // Pureza no guarda N° de muestra: su asociación siempre se confirma manualmente.
-    if ($fuente !== 'pureza') {
-        $sql .= ' AND muestra_nro = :muestra';
-        $params[':muestra'] = $ingreso['nro_muestra'];
-    }
     // Los ensayos basados en germinación comparten tabla y se distinguen por tipo_boletin.
     $tiposGerminacion = [
         'germinacion' => 'germinacion',
@@ -226,7 +224,6 @@ function libro_ingreso_precargar_certificado(array $form, array $ingreso, string
             }
             $form['clase_materia_inerte_certificado'] = implode(', ', $boletin['materia_inerte_nombres']);
             $form['otras_semillas_certificado'] = implode(', ', $boletin['otras_semillas_nombres']);
-            $avisos[] = 'Pureza se asoció por selección manual. Verifica que el análisis y su fecha correspondan a este ingreso.';
         } elseif ($fuente === 'peso') {
             if ($boletin['resultado_peso_mil'] !== null) {
                 $form = $agregarOtraDeterminacion($form, 'Peso de 1000 semillas: ' . $boletin['resultado_peso_mil'] . ' g');
@@ -247,16 +244,43 @@ function libro_ingreso_precargar_certificado(array $form, array $ingreso, string
             }
             $form['otras_semillas_certificado'] = trim(($form['otras_semillas_certificado'] ?? '') . '; ' . implode('; ', $detalle), '; ');
         } elseif ($fuente === 'tetrazolio') {
-            if ($pagina === 'CertificadoINASE') {
-                if ($boletin['resultado_porcentaje'] !== null) {
-                    $form = $agregarOtraDeterminacion($form, 'Viabilidad por tetrazolio: ' . $boletin['resultado_porcentaje'] . ' %');
-                }
-                if ($boletin['resultado_no_viables_porcentaje'] !== null) {
-                    $form = $agregarOtraDeterminacion($form, 'No viables por tetrazolio: ' . $boletin['resultado_no_viables_porcentaje'] . ' %');
-                }
-            } else {
-                $form['tetrazolio_no_viables_certificado'] = (string) ($boletin['resultado_no_viables_porcentaje'] ?? '');
-                $avisos[] = 'Tetrazolio: viables totales ' . ($boletin['resultado_porcentaje'] ?? 'sin resultado') . ' %. Completa manualmente las cuatro categorías viables, vigor y daños: el boletín no contiene ese desglose.';
+            if ($boletin['resultado_porcentaje'] !== null) {
+                $form = $agregarOtraDeterminacion($form, 'Viabilidad por tetrazolio: ' . $boletin['resultado_porcentaje'] . ' %');
+            }
+            if ($boletin['resultado_no_viables_porcentaje'] !== null) {
+                $form = $agregarOtraDeterminacion($form, 'No viables por tetrazolio: ' . $boletin['resultado_no_viables_porcentaje'] . ' %');
+            }
+        } elseif ($fuente === 'tetrazolio_soja') {
+            $resultado = calcular_boletin_tetrazolio_soja($boletin['repeticiones']);
+            $camposViabilidad = [
+                'viable_sin_defectos' => 'viables_sin_defectos',
+                'viable_defectos_leves' => 'viables_defectos_leves',
+                'viable_defectos_moderados' => 'viables_defectos_moderados',
+                'viable_defectos_severos' => 'viables_defectos_severos',
+                'no_viables' => 'no_viables',
+                'vigor_alto' => 'vigor_alto',
+                'vigor_medio' => 'vigor_medio',
+                'vigor_bajo' => 'vigor_bajo',
+            ];
+            foreach ($camposViabilidad as $campo => $origen) {
+                $form['tetrazolio_' . $campo . '_certificado'] = number_format($resultado['categorias'][$origen]['porcentaje'], 2, '.', '');
+            }
+            foreach ([
+                'danos_mecanicos' => 'danos_mecanicos',
+                'danos_ambientes' => 'danos_ambiente',
+                'danos_chinches' => 'danos_chinches',
+                'danos_fracturas' => 'fracturas',
+                'danos_otros' => 'otros_danos',
+                'duras' => 'semillas_duras',
+            ] as $campo => $origen) {
+                $form['tetrazolio_' . $campo . '_certificado'] = number_format($resultado['danos_acumulados'][$origen]['porcentaje'], 2, '.', '');
+            }
+            $suma = 0.0;
+            foreach (array_slice(array_keys($camposViabilidad), 0, 5) as $campo) {
+                $suma += (float) $form['tetrazolio_' . $campo . '_certificado'];
+            }
+            if (abs($suma - 100.0) > 0.01) {
+                $avisos[] = 'Los porcentajes de viabilidad redondeados no suman 100 %. Revisa los valores antes de guardar.';
             }
         }
     }
@@ -310,6 +334,13 @@ function libro_ingreso_importar_certificado(array $form, array $ingreso, int $em
             $statement = db()->prepare('SELECT especie_latin, numero_semillas FROM boletin_malezas_especies WHERE id_boletin_malezas = :id ORDER BY id_especie_hallada');
             $statement->execute([':id' => $boletin['id_origen']]);
             $boletin['especies_halladas'] = $statement->fetchAll();
+        } elseif ($fuente === 'tetrazolio_soja') {
+            $statement = db()->prepare('SELECT * FROM boletin_tetrazolio_soja_repeticiones WHERE id_boletin_tetrazolio_soja = :id ORDER BY nro_repeticion');
+            $statement->execute([':id' => $boletin['id_origen']]);
+            $boletin['repeticiones'] = $statement->fetchAll();
+            if (count($boletin['repeticiones']) !== 4) {
+                throw new InvalidArgumentException('El boletín de tetrazolio de soja debe tener cuatro repeticiones para precargar el certificado.');
+            }
         }
     }
     unset($boletin);

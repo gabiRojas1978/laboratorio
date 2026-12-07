@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../config/config.php';
 require __DIR__ . '/../includes/libro_ingreso.php';
+require __DIR__ . '/../includes/libro_ingreso_certificado.php';
 require __DIR__ . '/../includes/format_helpers.php';
 require __DIR__ . '/../includes/navigation.php';
 
@@ -148,7 +149,7 @@ try {
     preg_match_all('/<th>(.*?)<\/th>/', $html, $encabezados);
     verificar($encabezados[1] === ['Muestra', 'Pres.', 'Fact', 'Entrada', 'Inicio', 'Cliente', 'Especie', 'Acciones'], 'Debe mostrar solo las ocho columnas solicitadas.');
     preg_match('/<tbody>\s*<tr>(.*?)<\/tr>/s', $html, $fila);
-    verificar(substr_count($fila[1], '<td>') === 8, 'Las filas deben tener ocho celdas.');
+    verificar(substr_count($fila[1], '<td>') === 9, 'Las filas deben tener nueve celdas, incluida la selección para presupuesto.');
     verificar(strpos($html, 'bi bi-eye') !== false && strpos($html, 'bi bi-pencil') === false, 'Debe reemplazar el lapiz por un ojo.');
     verificar(strpos($html, '>BOL</button>') !== false && strpos($html, '>CERT</a>') !== false, 'Debe conservar BOL y CERT.');
     verificar(strpos($html, 'Remitente &lt;prueba&gt;') !== false, 'Debe escapar los valores.');

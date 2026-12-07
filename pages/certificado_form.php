@@ -125,9 +125,6 @@ try {
         <div class="alert alert-info"><?php echo htmlspecialchars($aviso, ENT_QUOTES, 'UTF-8'); ?></div>
     <?php endforeach; ?>
     <?php $ingresoPrecargaId = filter_var($_GET['ingreso_id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]); ?>
-    <?php if ($page === 'CertificadoINASE' && isset($_GET['auto']) && $ingresoPrecargaId !== false && array_filter($certPrecargaAvisos ?? [], static fn (string $aviso): bool => str_contains($aviso, 'Selecciona manualmente el boletín de poder germinativo')) !== []): ?>
-        <p><a class="btn btn-outline-brand" href="/index.php?page=libro_ingreso_certificado&amp;tipo=CertificadoINASE&amp;ingreso_id=<?php echo $ingresoPrecargaId; ?>">Seleccionar boletín sin tratamiento</a></p>
-    <?php endif; ?>
     <?php if ($page === 'Certificadogeneral' && isset($_GET['auto']) && $ingresoPrecargaId !== false && array_filter($certPrecargaAvisos ?? [], static fn (string $aviso): bool => str_contains($aviso, 'Hay varios boletines que coinciden para "Energía')) !== []): ?>
         <p><a class="btn btn-outline-brand" href="/index.php?page=libro_ingreso_certificado&amp;tipo=Certificadogeneral&amp;ingreso_id=<?php echo $ingresoPrecargaId; ?>">Seleccionar boletín de energía</a></p>
     <?php endif; ?>
@@ -215,6 +212,11 @@ try {
         <form method="post" class="row g-3 mt-1">
             <input type="hidden" name="save_certificado" value="1">
             <input type="hidden" name="tipo_certificado" value="<?php echo htmlspecialchars($certTipoActual, ENT_QUOTES, 'UTF-8'); ?>">
+            <?php if (isset($certIngresoId, $certIngresoMuestra)): ?>
+                <input type="hidden" name="ingreso_id" value="<?php echo (int) $certIngresoId; ?>">
+                <input type="hidden" name="ingreso_muestra" value="<?php echo htmlspecialchars($certIngresoMuestra, ENT_QUOTES, 'UTF-8'); ?>">
+                <p>Muestra del ingreso: <strong><?php echo htmlspecialchars($certIngresoMuestra, ENT_QUOTES, 'UTF-8'); ?></strong></p>
+            <?php endif; ?>
 
             <!-- Datos principales del certificado -->
             <div class="col-md-4">

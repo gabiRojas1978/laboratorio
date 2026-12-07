@@ -219,6 +219,7 @@ $boletinPurezaForm = [
     'id_cliente' => '',
     'id_especie' => '',
     'analisis_nro' => '',
+    'muestra_nro' => '',
     'fecha_analisis' => '',
     'analista' => '',
     'peso_inicial' => '',

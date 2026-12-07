@@ -529,10 +529,16 @@ try {
                                 $ingreso['cientifico_especie'] ?? null
                             ))
                         );
+                        if (isset($ingresoBoletines['boletin_germinacion'])) {
+                            $ingresoBoletines['boletin_germinacion'] = 'Germinación sin tratamiento';
+                        }
                         $vinculosIngreso = $libroBoletinesVinculados[(int) $ingreso['id_libro_ingreso']] ?? [];
                         foreach ($vinculosIngreso as $tipoBoletin => $idBoletin) {
                             if (isset($navigation['boletines']['items'][$tipoBoletin])) {
-                                $ingresoBoletines[$tipoBoletin] = $navigation['boletines']['items'][$tipoBoletin] . ' (Editar cargado)';
+                                $labelBoletin = $tipoBoletin === 'boletin_germinacion'
+                                    ? 'Germinación sin tratamiento'
+                                    : $navigation['boletines']['items'][$tipoBoletin];
+                                $ingresoBoletines[$tipoBoletin] = $labelBoletin . ' (Editar cargado)';
                             }
                         }
                         $certificadoDirectoDestino = libro_ingreso_certificado_directo_destino(array_values($ingresoDeterminaciones));

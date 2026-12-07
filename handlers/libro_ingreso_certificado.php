@@ -12,7 +12,7 @@ if (
     try {
         $ingresoCertificado = libro_ingreso_para_certificado($_GET['ingreso_id'], current_empresa_id());
         $seleccion = [];
-        foreach (['germinacion', 'germinacion_curado', 'energia', 'energia_curada', 'pureza', 'peso', 'malezas', 'tetrazolio', 'cold_test', 'envejecimiento'] as $fuente) {
+        foreach (['germinacion', 'germinacion_curado', 'energia', 'energia_curada', 'pureza', 'peso', 'malezas', 'tetrazolio', 'tetrazolio_soja', 'cold_test', 'envejecimiento'] as $fuente) {
             if (isset($_GET['boletin_' . $fuente]) && $_GET['boletin_' . $fuente] !== '') {
                 $seleccion[$fuente] = $_GET['boletin_' . $fuente];
             }
@@ -24,6 +24,8 @@ if (
         [$certForm, $certPrecargaAvisos] = libro_ingreso_importar_certificado(
             $certForm, $ingresoCertificado, current_empresa_id(), $_GET['page'], $seleccion
         );
+        $certIngresoId = (int) $ingresoCertificado['id_libro_ingreso'];
+        $certIngresoMuestra = (string) $ingresoCertificado['nro_muestra'];
         $certPrecargaAvisos = array_merge($seleccionAvisos, $certPrecargaAvisos);
     } catch (InvalidArgumentException $exception) {
         $errors[] = $exception->getMessage();

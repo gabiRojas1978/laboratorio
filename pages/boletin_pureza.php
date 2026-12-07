@@ -96,6 +96,10 @@ $decimalesForm = $pesoInicialForm > 0 ? decimales_boletin_pureza($pesoInicialFor
             <input class="form-control" id="pureza_analisis" name="analisis_nro" maxlength="100" value="<?php echo htmlspecialchars($boletinPurezaForm['analisis_nro'], ENT_QUOTES, 'UTF-8'); ?>" required>
         </div>
         <div class="col-md-4">
+            <label for="pureza_muestra" class="form-label">Muestra N°</label>
+            <input class="form-control" id="pureza_muestra" name="muestra_nro" maxlength="100" value="<?php echo htmlspecialchars($boletinPurezaForm['muestra_nro'], ENT_QUOTES, 'UTF-8'); ?>">
+        </div>
+        <div class="col-md-4">
             <label for="pureza_especie" class="form-label">Especie remitente *</label>
             <select class="form-select" id="pureza_especie" name="id_especie" data-scientific-target="pureza_especie_latin" required>
                 <option value="">Selecciona una especie</option>

@@ -37,6 +37,13 @@ function libro_ingreso_nro_inase_formateado(int $nroInase): string
     return str_pad((string) $nroInase, 2, '0', STR_PAD_LEFT);
 }
 
+function libro_ingreso_normalizar_determinacion(string $nombre): string
+{
+    return strtr(mb_strtolower(trim($nombre), 'UTF-8'), [
+        'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
+    ]);
+}
+
 function libro_ingreso_boletines_disponibles(
     array $determinaciones,
     ?string $nombreEspecie = null,
@@ -45,10 +52,10 @@ function libro_ingreso_boletines_disponibles(
 {
     $correspondencias = [
         'energia germinativa - 1° conteo' => 'boletin_germinacion',
-        'energia germinativa - 1° conteo con tratamiento' => 'boletin_germinacion',
-        'energia germinativo- 1ª conteo con tratamiento' => 'boletin_germinacion',
+        'energia germinativa - 1° conteo con tratamiento' => 'boletin_germinacion_curado',
+        'energia germinativo- 1ª conteo con tratamiento' => 'boletin_germinacion_curado',
         'poder germinativo' => 'boletin_germinacion',
-        'poder germinativo con tratamiento' => 'boletin_germinacion',
+        'poder germinativo con tratamiento' => 'boletin_germinacion_curado',
         'cold test-vigor' => 'boletin_cold_test',
         'vigor por envejecimiento acelerado' => 'boletin_envejecimiento_acelerado',
         'peso de 1000 semillas' => 'boletin_peso_1000_semillas',
@@ -61,9 +68,7 @@ function libro_ingreso_boletines_disponibles(
     ];
     $boletines = [];
     foreach ($determinaciones as $determinacion) {
-        $nombre = strtr(mb_strtolower(trim($determinacion), 'UTF-8'), [
-            'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u',
-        ]);
+        $nombre = libro_ingreso_normalizar_determinacion($determinacion);
         if (isset($correspondencias[$nombre])) {
             $boletines[] = $correspondencias[$nombre];
         }
@@ -110,9 +115,10 @@ function libro_ingreso_vincular_boletin(int $ingresoId, string $pagina, int $bol
         'boletin_peso_1000_semillas' => ['boletines_peso_1000_semillas', 'id_boletin_peso', null, 'id_especie', 'muestra_nro'],
         'boletin_tetrazolio' => ['boletines_tetrazolio', 'id_boletin_tetrazolio', null, 'id_especie', 'muestra_nro'],
         'boletin_tetrazolio_soja' => ['boletines_tetrazolio_soja', 'id_boletin_tetrazolio_soja', null, 'id_especie', 'muestra_nro'],
-        'boletin_pureza' => ['boletines_pureza', 'id_boletin_pureza', null, 'id_especie', 'analisis_nro'],
+        'boletin_pureza' => ['boletines_pureza', 'id_boletin_pureza', null, 'id_especie', 'muestra_nro'],
         'boletin_malezas' => ['boletines_malezas', 'id_boletin_malezas', null, null, 'muestra_nro'],
         'boletin_germinacion' => ['boletines_germinacion', 'id_boletin_germinacion', 'germinacion', 'id_especie', 'muestra_nro'],
+        'boletin_germinacion_curado' => ['boletines_germinacion', 'id_boletin_germinacion', 'germinacion', 'id_especie', 'muestra_nro'],
         'boletin_cold_test' => ['boletines_germinacion', 'id_boletin_germinacion', 'cold_test', 'id_especie', 'muestra_nro'],
         'boletin_envejecimiento_acelerado' => ['boletines_germinacion', 'id_boletin_germinacion', 'envejecimiento_acelerado', 'id_especie', 'muestra_nro'],
     ];
@@ -129,7 +135,7 @@ function libro_ingreso_vincular_boletin(int $ingresoId, string $pagina, int $bol
     $statement->execute([':id' => $ingresoId, ':id_empresa' => current_empresa_id()]);
     $ingreso = $statement->fetch(PDO::FETCH_ASSOC);
     if ($ingreso === false) {
-        throw new RuntimeException('El ingreso asociado no existe o no pertenece a la empresa actual.');
+        throw new InvalidArgumentException('El ingreso asociado no existe o no pertenece a la empresa actual.');
     }
 
     [$tabla, $columnaId, $tipoGerminacion, $columnaEspecie, $campoMuestra] = $tablasBoletines[$pagina];
@@ -137,6 +143,9 @@ function libro_ingreso_vincular_boletin(int $ingresoId, string $pagina, int $bol
     $columnasBoletin = ['id_cliente', $campoMuestra];
     if ($columnaEspecie !== null) {
         $columnasBoletin[] = $columnaEspecie;
+    }
+    if (in_array($pagina, ['boletin_germinacion', 'boletin_germinacion_curado'], true)) {
+        $columnasBoletin[] = 'pretratamiento_aplica';
     }
     $parametrosBoletin = [':id' => $boletinId, ':id_empresa' => current_empresa_id()];
     if ($tipoGerminacion !== null) {
@@ -149,20 +158,21 @@ function libro_ingreso_vincular_boletin(int $ingresoId, string $pagina, int $bol
     $statement->execute($parametrosBoletin);
     $boletin = $statement->fetch(PDO::FETCH_ASSOC);
     if ($boletin === false) {
-        throw new RuntimeException('El boletín asociado no existe o no pertenece a la empresa actual.');
+        throw new InvalidArgumentException('El boletín asociado no existe o no pertenece a la empresa actual.');
     }
     if ((int) $boletin['id_cliente'] !== (int) $ingreso['id_cliente']) {
-        throw new RuntimeException('El cliente del boletín no coincide con el ingreso.');
+        throw new InvalidArgumentException('El cliente del boletín no coincide con el ingreso.');
     }
     if ($columnaEspecie !== null && (int) ($boletin[$columnaEspecie] ?? 0) !== (int) $ingreso['id_especie']) {
-        throw new RuntimeException('Los datos de cliente o especie del boletín no coinciden con el ingreso.');
+        throw new InvalidArgumentException('Los datos de cliente o especie del boletín no coinciden con el ingreso.');
     }
 
-    $muestraEsperada = $pagina === 'boletin_pureza'
-        ? libro_ingreso_nro_inase_formateado((int) $ingreso['nro_inase'])
-        : (string) $ingreso['nro_muestra'];
-    if ((string) ($boletin[$campoMuestra] ?? '') !== $muestraEsperada) {
-        throw new RuntimeException('El número de muestra o análisis del boletín no coincide con el ingreso.');
+    if ((string) ($boletin[$campoMuestra] ?? '') !== (string) $ingreso['nro_muestra']) {
+        throw new InvalidArgumentException('El número de muestra del boletín no coincide con el ingreso.');
+    }
+    if (in_array($pagina, ['boletin_germinacion', 'boletin_germinacion_curado'], true)
+        && ($boletin['pretratamiento_aplica'] ?? null) !== ($pagina === 'boletin_germinacion_curado' ? 'si' : 'no')) {
+        throw new InvalidArgumentException('El tratamiento del boletín no coincide con el seleccionado para el ingreso.');
     }
 
     $statement = db()->prepare(
@@ -175,7 +185,7 @@ function libro_ingreso_vincular_boletin(int $ingresoId, string $pagina, int $bol
     $boletinExistente = $statement->fetchColumn();
     if ($boletinExistente !== false) {
         if ((int) $boletinExistente !== $boletinId) {
-            throw new RuntimeException('Este ingreso ya tiene otro boletín asociado para esa determinación.');
+            throw new InvalidArgumentException('Este ingreso ya tiene otro boletín asociado para esa determinación.');
         }
 
         return;
@@ -190,6 +200,26 @@ function libro_ingreso_vincular_boletin(int $ingresoId, string $pagina, int $bol
         ':tipo' => $pagina,
         ':id_boletin' => $boletinId,
     ]);
+}
+
+function libro_ingreso_validar_boletin_vinculado(string $pagina, int $boletinId): void
+{
+    $statement = db()->prepare(
+        'SELECT lb.id_libro_ingreso, lb.tipo_boletin FROM libro_ingreso_boletines lb
+         INNER JOIN libro_ingreso li ON li.id_libro_ingreso = lb.id_libro_ingreso
+         WHERE (lb.tipo_boletin = :tipo OR (:es_germinacion = 1 AND lb.tipo_boletin IN (\'boletin_germinacion\', \'boletin_germinacion_curado\')))
+           AND lb.id_boletin = :id_boletin AND li.id_empresa = :id_empresa'
+    );
+    $statement->execute([
+        ':tipo' => $pagina,
+        ':es_germinacion' => in_array($pagina, ['boletin_germinacion', 'boletin_germinacion_curado'], true) ? 1 : 0,
+        ':id_boletin' => $boletinId,
+        ':id_empresa' => current_empresa_id(),
+    ]);
+    $vinculo = $statement->fetch(PDO::FETCH_ASSOC);
+    if ($vinculo !== false) {
+        libro_ingreso_vincular_boletin((int) $vinculo['id_libro_ingreso'], $vinculo['tipo_boletin'], $boletinId);
+    }
 }
 
 function libro_ingreso_buscar_boletin_legacy(string $pagina, array $ingreso): int|false|null
@@ -218,8 +248,8 @@ function libro_ingreso_buscar_boletin_legacy(string $pagina, array $ingreso): in
         ],
         'boletin_pureza' => [
             'SELECT id_boletin_pureza FROM boletines_pureza
-             WHERE id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie = :id_especie AND analisis_nro = :analisis_nro',
-            array_diff_key($parametros, [':muestra' => true]) + [':analisis_nro' => libro_ingreso_nro_inase_formateado((int) $ingreso['nro_inase'])],
+             WHERE id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie = :id_especie AND muestra_nro = :muestra',
+            $parametros,
         ],
         'boletin_malezas' => [
             'SELECT id_boletin_malezas FROM boletines_malezas
@@ -229,8 +259,14 @@ function libro_ingreso_buscar_boletin_legacy(string $pagina, array $ingreso): in
         'boletin_germinacion' => [
             'SELECT id_boletin_germinacion FROM boletines_germinacion
              WHERE id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie = :id_especie
-               AND muestra_nro = :muestra AND tipo_boletin = :tipo',
-            $parametros + [':tipo' => 'germinacion'],
+               AND muestra_nro = :muestra AND tipo_boletin = :tipo AND pretratamiento_aplica = :pretratamiento',
+            $parametros + [':tipo' => 'germinacion', ':pretratamiento' => 'no'],
+        ],
+        'boletin_germinacion_curado' => [
+            'SELECT id_boletin_germinacion FROM boletines_germinacion
+             WHERE id_empresa = :id_empresa AND id_cliente = :id_cliente AND id_especie = :id_especie
+               AND muestra_nro = :muestra AND tipo_boletin = :tipo AND pretratamiento_aplica = :pretratamiento',
+            $parametros + [':tipo' => 'germinacion', ':pretratamiento' => 'si'],
         ],
         'boletin_cold_test' => [
             'SELECT id_boletin_germinacion FROM boletines_germinacion

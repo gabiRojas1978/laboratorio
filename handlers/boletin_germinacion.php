@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/libro_ingreso.php';
+
 $boletinGerminacionTipos = [
     'boletin_germinacion' => ['tipo' => 'germinacion', 'titulo' => 'Germinación'],
+    'boletin_germinacion_curado' => ['tipo' => 'germinacion', 'titulo' => 'Germinación con tratamiento'],
     'boletin_cold_test' => ['tipo' => 'cold_test', 'titulo' => 'Cold Test'],
     'boletin_envejecimiento_acelerado' => ['tipo' => 'envejecimiento_acelerado', 'titulo' => 'Envejecimiento acelerado'],
 ];
@@ -11,6 +14,10 @@ $boletinGerminacionPagina = is_string($_GET['page'] ?? null) ? $_GET['page'] : '
 $boletinGerminacionContexto = $boletinGerminacionTipos[$boletinGerminacionPagina] ?? $boletinGerminacionTipos['boletin_germinacion'];
 $boletinGerminacionTipo = $boletinGerminacionContexto['tipo'];
 $boletinGerminacionTitulo = $boletinGerminacionContexto['titulo'];
+if ($boletinGerminacionPagina === 'boletin_germinacion_curado'
+    && $_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['editar']) && isset($boletinGerminacionForm)) {
+    $boletinGerminacionForm['pretratamiento_aplica'] = 'si';
+}
 
 if (is_logged_in() && isset($_GET['boletin_germinacion_pdf'])) {
     $boletinId = filter_var($_GET['boletin_germinacion_pdf'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -426,6 +433,9 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['sa
                 $boletinId = (int) db()->lastInsertId();
             }
 
+            if ($esActualizacion) {
+                libro_ingreso_validar_boletin_vinculado($boletinGerminacionPagina, (int) $boletinId);
+            }
             $insertRepeticion = db()->prepare(
                 'INSERT INTO boletin_germinacion_repeticiones (id_boletin_germinacion, nro_repeticion, semillas_sembradas, primer_conteo_normales, primer_conteo_anormales, primer_conteo_duras, primer_conteo_frescas, primer_conteo_muertas, segundo_conteo_normales, segundo_conteo_anormales, segundo_conteo_duras, segundo_conteo_frescas, segundo_conteo_muertas)
                  VALUES (:id_boletin_germinacion, :nro_repeticion, :semillas_sembradas, :primer_conteo_normales, :primer_conteo_anormales, :primer_conteo_duras, :primer_conteo_frescas, :primer_conteo_muertas, :segundo_conteo_normales, :segundo_conteo_anormales, :segundo_conteo_duras, :segundo_conteo_frescas, :segundo_conteo_muertas)'

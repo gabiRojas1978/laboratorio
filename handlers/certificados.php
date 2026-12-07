@@ -65,6 +65,28 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['del
 }
 
 if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_certificado'])) {
+    $certIngresoId = null;
+    $certIngresoMuestra = null;
+    $ingresoCertificado = null;
+    if (isset($_POST['ingreso_id']) || isset($_POST['ingreso_muestra']) || isset($_GET['ingreso_id'])) {
+        $certIngresoId = filter_var($_POST['ingreso_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $certIngresoMuestra = $_POST['ingreso_muestra'] ?? null;
+        if ($certIngresoId === false || !is_string($certIngresoMuestra) || $certIngresoMuestra === ''
+            || (isset($_GET['ingreso_id']) && (string) $_GET['ingreso_id'] !== (string) $certIngresoId)) {
+            $errors[] = 'El ingreso o número de muestra del certificado no es válido.';
+        } else {
+            try {
+                $ingresoCertificado = libro_ingreso_para_certificado($certIngresoId, current_empresa_id());
+                if ($certIngresoMuestra !== (string) $ingresoCertificado['nro_muestra']) {
+                    $errors[] = 'El número de muestra no corresponde al ingreso del certificado.';
+                }
+            } catch (InvalidArgumentException $exception) {
+                $errors[] = $exception->getMessage();
+            } catch (PDOException $exception) {
+                $errors[] = 'No se pudo verificar el ingreso del certificado.';
+            }
+        }
+    }
     $tipoCertificadoPost = trim((string) ($_POST['tipo_certificado'] ?? ''));
     $certForm['tipo_certificado'] = in_array($tipoCertificadoPost, ['certificadogeneral', 'certificadoinase', 'certificadotetrazolio'], true)
         ? $tipoCertificadoPost
@@ -225,6 +247,10 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     $speciesId = filter_var($certForm['id_especie_certificado'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $cultivarRawId = trim((string) ($certForm['id_cultivar_certificado'] ?? ''));
     $cultivarId = $cultivarRawId === '' ? null : filter_var($cultivarRawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (isset($ingresoCertificado) && ($clientId !== (int) $ingresoCertificado['id_cliente']
+        || $speciesId !== (int) $ingresoCertificado['id_especie'])) {
+        $errors[] = 'El cliente y la especie del certificado deben coincidir con el ingreso.';
+    }
 
     if ($clientId === false) {
         $errors[] = 'Debes seleccionar un cliente válido.';
@@ -363,9 +389,11 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
 
     if (!$errors) {
         try {
+            db()->beginTransaction();
             $statement = db()->prepare(
                 'INSERT INTO certificados (tipo_certificado,
                     id_empresa,
+                    id_libro_ingreso,
                     id_usuario_certificado,
                     id_cliente_certificado,
                     id_especie_certificado,
@@ -430,6 +458,7 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
                     tetrazolio_duras_certificado)
                  VALUES (:tipo_certificado,
                     :id_empresa,
+                    :id_libro_ingreso,
                     :id_usuario_certificado,
                     :id_cliente_certificado,
                     :id_especie_certificado,
@@ -496,6 +525,7 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
             $statement->execute([
                 ':tipo_certificado' => $certForm['tipo_certificado'],
                 ':id_empresa' => current_empresa_id(),
+                ':id_libro_ingreso' => $certIngresoId,
                 ':id_usuario_certificado' => $_SESSION['user']['id'] ?? null,
                 ':id_cliente_certificado' => $clientId,
                 ':id_especie_certificado' => $speciesId,
@@ -570,6 +600,7 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
                     $detStatement->execute([':id_certificado' => $newCertificadoId, ':id_determinacion' => $detId, ':id_empresa' => current_empresa_id()]);
                 }
             }
+            db()->commit();
 
             $successMessage = 'Certificado dado de alta correctamente.';
             $_SESSION['success_message'] = $successMessage;
@@ -649,6 +680,9 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
                 exit;
             }
         } catch (Throwable $throwable) {
+            if (db()->inTransaction()) {
+                db()->rollBack();
+            }
             $errors[] = 'No fue posible guardar el certificado: ' . $throwable->getMessage();
         }
     }

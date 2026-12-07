@@ -39,7 +39,8 @@ if (isset($_GET['editar']) && $boletinGerminacionEditId === null) {
     $editId = filter_var($_GET['editar'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($editId !== false) {
         try {
-            $editStatement = db()->prepare('SELECT * FROM boletines_germinacion WHERE id_boletin_germinacion = :id AND id_empresa = :id_empresa AND tipo_boletin = :tipo_boletin LIMIT 1');
+            $filtroTratamiento = $boletinGerminacionPagina === 'boletin_germinacion_curado' ? " AND pretratamiento_aplica = 'si'" : '';
+            $editStatement = db()->prepare('SELECT * FROM boletines_germinacion WHERE id_boletin_germinacion = :id AND id_empresa = :id_empresa AND tipo_boletin = :tipo_boletin' . $filtroTratamiento . ' LIMIT 1');
             $editStatement->execute([':id' => $editId, ':id_empresa' => current_empresa_id(), ':tipo_boletin' => $boletinGerminacionTipo]);
             $editRow = $editStatement->fetch();
             if ($editRow !== false) {
@@ -117,6 +118,9 @@ if (!in_array($filtroEstado, ['primer_conteo', 'finalizado'], true)) {
     $filtroEstado = '';
 }
 $conditions = ['b.id_empresa = :id_empresa'];
+if ($boletinGerminacionPagina === 'boletin_germinacion_curado') {
+    $conditions[] = "b.pretratamiento_aplica = 'si'";
+}
 $params = [':id_empresa' => current_empresa_id()];
 if ($filtroClienteId !== false) {
     $conditions[] = 'b.id_cliente = :id_cliente';

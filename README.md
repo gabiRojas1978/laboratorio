@@ -269,14 +269,15 @@ por empresa y renderizado; revierte los registros de prueba.
 
 En **Ingresos registrados**, pulsa **BOL**, elige el tipo de boletín y selecciona
 **Abrir / cargar**. Si ya existe, se abre en modo edición; si no, se precargan
-los datos del ingreso. Se completan cliente y especie, N° de muestra si el formulario
-lo incluye, N° INASE como número de análisis si corresponde, y el texto de
+los datos del ingreso. Se completan cliente y especie, N° de muestra,
+N° INASE como número de análisis si corresponde, y el texto de
 lote/observaciones en observaciones. Las fechas de ensayo y los resultados quedan
 sin completar; la fecha de entrada no se utiliza como fecha de ensayo.
 
 El selector muestra solamente los boletines correspondientes a las determinaciones
-guardadas en ese ingreso. Energía y poder germinativo, con o sin tratamiento,
-habilitan Germinación (una sola opción); **Cold Test-Vigor** y **Vigor por
+guardadas en ese ingreso. Energía y poder germinativo habilitan Germinación
+sin tratamiento o con tratamiento según corresponda, con un boletín por
+tratamiento; **Cold Test-Vigor** y **Vigor por
 Envejecimiento Acelerado** habilitan sus boletines; Peso de 1000 semillas habilita
 el suyo. Pureza y Otras semillas en número usan únicamente las determinaciones
 indicadas en la tabla de correspondencias. Las determinaciones sin relación
@@ -293,7 +294,15 @@ pulsar **BOL**, los boletines ya cargados se abren en edición y los demás tipo
 disponibles pueden agregarse sin duplicar los existentes. La migración
 [2026-11-02_libro_ingreso_boletines.sql](database/migrations/2026-11-02_libro_ingreso_boletines.sql)
 crea la relación entre ambos registros; ejecútala después de la migración del
-Libro de Ingreso. La prueba `php tests/boletin_edicion_test.php` verifica que los
+Libro de Ingreso. Ejecuta también
+[2026-12-07_boletin_pureza_muestra.sql](database/migrations/2026-12-07_boletin_pureza_muestra.sql)
+para agregar el N° de muestra a Pureza. Los boletines de pureza ya vinculados
+recuperan el número de su ingreso; los que no tienen vínculo quedan sin número.
+Al guardar o editar un boletín vinculado, su número de muestra debe coincidir
+con el ingreso, incluso si se edita desde el listado de boletines.
+Ejecuta [2026-12-07_libro_ingreso_germinacion_tratamientos.sql](database/migrations/2026-12-07_libro_ingreso_germinacion_tratamientos.sql)
+para separar los vínculos de germinación con y sin tratamiento.
+La prueba `php tests/boletin_edicion_test.php` verifica que los
 cinco formularios con edición carguen y reemplacen sus datos asociados.
 
 **Tetrazolio (Soja)** tiene un boletín separado para soja, con planilla interna y
@@ -331,24 +340,29 @@ Las pruebas `php tests/boletin_germinacion_anormalidades_test.php`,
 
 ## Certificados desde el libro de ingreso
 
-Pulsa **CERT** en el ingreso, elige certificado general, INASE o tetrazolio y pulsa
-**Ver boletines disponibles**. Selecciona explícitamente los ensayos a importar y
-pulsa **Precargar certificado**; también puedes continuar sin boletines y completar
-los resultados manualmente. No se guarda ni emite un certificado automáticamente.
+Pulsa **CERT** en el ingreso. Si las determinaciones corresponden al mismo tipo de
+certificado se abre directamente con los resultados disponibles; de lo contrario,
+elige el tipo y pulsa **Ver boletines disponibles** y **Precargar certificado**.
+Solo se ofrecen boletines vinculados a ese ingreso con el mismo N° de muestra.
+Revisa el formulario antes de guardarlo; no se emite automáticamente.
+
+Antes de guardar certificados desde el ingreso, ejecuta
+[2026-12-07_certificado_libro_ingreso.sql](database/migrations/2026-12-07_certificado_libro_ingreso.sql)
+después de crear la tabla del libro de ingreso. El certificado guardado conserva
+su vínculo con el ingreso. Los certificados creados fuera del libro siguen sin vínculo.
 
 - Se precargan cliente, especie, cultivar cuando corresponde, lote/observaciones,
   N° INASE como N° de análisis, fecha de entrada como recepción y N° de muestra en referencias.
-- Germinación, peso, otras especies y tetrazolio deben coincidir en empresa,
-  cliente, especie y N° de muestra. Germinación solo ofrece ensayos finalizados;
-  PG y PG curado se eligen por separado y no pueden usar el mismo boletín.
-- Pureza no guarda N° de muestra: se ofrecen los análisis del mismo cliente y
-  especie con su número y fecha, para confirmar manualmente la asociación.
+- Todos los boletines deben estar vinculados al ingreso y coincidir en empresa,
+  cliente, especie y N° de muestra. Germinación solo ofrece ensayos finalizados y
+  distingue el tratamiento. Pureza aporta porcentajes calculados, no pesos en gramos.
 - Se importan porcentajes finales de germinación y días entre siembra y conteo
   final; porcentajes y componentes de pureza; peso de 1000 semillas
   como otra determinación; y especies halladas con sus cantidades.
   El primer conteo de germinación no se convierte automáticamente en un ensayo de vigor.
-- En tetrazolio se importa no viables y se muestra el total viable como referencia:
-  no se inventa el desglose de categorías viables, vigor o daños.
+- En tetrazolio de soja se importan los porcentajes de viabilidad, vigor y daños
+  calculados del boletín, redondeados a dos decimales. Si el redondeo impide que
+  las categorías de viabilidad sumen 100 %, se avisa para su revisión.
 - La fecha final de ensayos es la última fecha disponible de los boletines elegidos.
   Revisa fechas, resultados y campos pendientes antes de guardar. El ingreso y los
   boletines originales no se modifican.

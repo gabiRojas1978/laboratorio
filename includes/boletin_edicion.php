@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/libro_ingreso.php';
+
 function boletin_edicion_tablas(string $tipo): array
 {
     $tablas = [
@@ -146,6 +148,14 @@ function boletin_edicion_actualizar(string $tipo, int $id, array $parametros): v
         "UPDATE $tabla SET " . implode(', ', $asignaciones) . " WHERE $clave = :id_edicion AND id_empresa = :id_empresa"
     );
     $statement->execute($parametros);
+    $paginas = [
+        'peso_1000_semillas' => 'boletin_peso_1000_semillas',
+        'tetrazolio' => 'boletin_tetrazolio',
+        'tetrazolio_soja' => 'boletin_tetrazolio_soja',
+        'pureza' => 'boletin_pureza',
+        'malezas' => 'boletin_malezas',
+    ];
+    libro_ingreso_validar_boletin_vinculado($paginas[$tipo], $id);
     foreach ($hijas as $hija) {
         $statement = db()->prepare("DELETE FROM $hija WHERE $clave = :id");
         $statement->execute([':id' => $id]);

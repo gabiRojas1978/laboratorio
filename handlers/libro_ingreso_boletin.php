@@ -131,6 +131,11 @@ if (
                                 break;
                             case 'boletin_germinacion':
                                 $boletinGerminacionForm = libro_ingreso_precargar_boletin($boletinGerminacionForm, $ingresoBoletin);
+                                $boletinGerminacionForm['pretratamiento_aplica'] = 'no';
+                                break;
+                            case 'boletin_germinacion_curado':
+                                $boletinGerminacionForm = libro_ingreso_precargar_boletin($boletinGerminacionForm, $ingresoBoletin);
+                                $boletinGerminacionForm['pretratamiento_aplica'] = 'si';
                                 break;
                             case 'boletin_cold_test':
                             case 'boletin_envejecimiento_acelerado':
@@ -139,6 +144,8 @@ if (
                         }
                     }
                 }
+            } catch (InvalidArgumentException $exception) {
+                $errors[] = $exception->getMessage();
             } catch (PDOException $exception) {
                 $errors[] = 'No se pudieron cargar los datos del ingreso o del boletín asociado. Verifica las migraciones del Libro de Ingreso.';
             }

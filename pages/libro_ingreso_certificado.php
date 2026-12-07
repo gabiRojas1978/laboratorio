@@ -5,6 +5,7 @@ declare(strict_types=1);
 $ingresoCertificado = null;
 $certificadoDestino = $_GET['tipo'] ?? '';
 $certificadoCandidatos = [];
+$certificadoSeleccion = [];
 try {
     $ingresoCertificado = libro_ingreso_para_certificado($_GET['ingreso_id'] ?? '', current_empresa_id());
     if (!is_string($certificadoDestino) || ($certificadoDestino !== '' && !isset($navigation['certificados']['items'][$certificadoDestino]))) {
@@ -14,6 +15,7 @@ try {
         foreach (libro_ingreso_fuentes_certificado($certificadoDestino) as $fuente => $label) {
             $certificadoCandidatos[$fuente] = libro_ingreso_candidatos_certificado($ingresoCertificado, current_empresa_id(), $fuente);
         }
+        [$certificadoSeleccion] = libro_ingreso_seleccion_automatica($ingresoCertificado, current_empresa_id(), $certificadoDestino);
     }
 } catch (InvalidArgumentException $exception) {
     $errors[] = $exception->getMessage();
@@ -46,11 +48,11 @@ try {
             <form method="get" action="/index.php" class="row g-3">
                 <input type="hidden" name="page" value="<?php echo htmlspecialchars($certificadoDestino, ENT_QUOTES, 'UTF-8'); ?>">
                 <input type="hidden" name="ingreso_id" value="<?php echo (int) $ingresoCertificado['id_libro_ingreso']; ?>">
-                <p>Elige los boletines que deseas importar. No se selecciona ninguno automáticamente. Germinación solo incluye ensayos finalizados de esta muestra, cliente y especie.</p>
+                <p>Se seleccionan los boletines vinculados a este ingreso. Puedes elegir cuáles importar. Germinación solo incluye ensayos finalizados.</p>
                 <?php if ($certificadoDestino !== 'CertificadoTetrazolio'): ?>
-                    <div class="alert alert-warning">Pureza no tiene N° de muestra: se muestran los análisis del mismo cliente y especie. Confirma manualmente el N° de análisis y la fecha antes de seleccionarlo. En germinación, «aplica pretratamiento: sí» identifica el ensayo con tratamiento o curado.</div>
+                    <div class="alert alert-warning">En germinación, «aplica pretratamiento: sí» identifica el ensayo con tratamiento o curado.</div>
                 <?php else: ?>
-                    <div class="alert alert-warning">El boletín de tetrazolio aporta no viables y el total viable como referencia. Las cuatro categorías viables, vigor y daños se completan manualmente.</div>
+                    <div class="alert alert-warning">Los resultados de tetrazolio de soja se precargan redondeados a dos decimales.</div>
                 <?php endif; ?>
                 <?php foreach (libro_ingreso_fuentes_certificado($certificadoDestino) as $fuente => $label): ?>
                     <div class="col-md-6">
@@ -58,7 +60,7 @@ try {
                         <select name="boletin_<?php echo $fuente; ?>" id="certFuente_<?php echo $fuente; ?>" class="form-select">
                             <option value=""><?php echo $certificadoCandidatos[$fuente] === [] ? 'Sin boletines disponibles; completar manualmente' : 'No importar; completar manualmente'; ?></option>
                             <?php foreach ($certificadoCandidatos[$fuente] as $candidato): ?>
-                                <option value="<?php echo (int) $candidato['id_origen']; ?>"><?php echo htmlspecialchars(
+                                <option value="<?php echo (int) $candidato['id_origen']; ?>" <?php echo ($certificadoSeleccion[$fuente] ?? '') === (string) $candidato['id_origen'] ? 'selected' : ''; ?>><?php echo htmlspecialchars(
                                     '#' . $candidato['id_origen'] . ' — Análisis: ' . ($candidato['analisis_nro'] ?? 'sin número')
                                     . ' — Muestra: ' . ($candidato['muestra_nro'] ?? 'no registrada')
                                     . ' — Fecha: ' . ($candidato['fecha_origen'] ?? 'sin fecha'), ENT_QUOTES, 'UTF-8'

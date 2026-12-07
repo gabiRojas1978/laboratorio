@@ -44,7 +44,7 @@ final class LibroBoletinTestDb
     ];
     public bool $fallar = false;
     public array $determinaciones = [
-        'Poder Germinativo', 'Peso de 1000 semillas',
+        'Poder Germinativo', 'Poder germinativo Con tratamiento', 'Peso de 1000 semillas',
         'Vigor por tetrazolio (otras semillas y forrajeras)',
         'Pureza (otras semillas y forrajeras)', 'Otras semillas en numero', 'Cold Test-Vigor',
         'Vigor por Envejecimiento Acelerado',
@@ -111,9 +111,10 @@ $testDb = new LibroBoletinTestDb();
 $formularios = [
     'boletin_peso_1000_semillas' => ['boletinPesoForm', ['muestra_nro' => '', 'pesos' => array_fill(0, 8, '')]],
     'boletin_tetrazolio' => ['boletinTetrazolioForm', ['muestra_nro' => '', 'repeticiones' => [1 => ['viables' => '']]]],
-    'boletin_pureza' => ['boletinPurezaForm', ['analisis_nro' => '', 'componentes_materia_inerte' => [['nombre' => '', 'peso' => '']]]],
+    'boletin_pureza' => ['boletinPurezaForm', ['analisis_nro' => '', 'muestra_nro' => '', 'componentes_materia_inerte' => [['nombre' => '', 'peso' => '']]]],
     'boletin_malezas' => ['boletinMalezasForm', ['analisis_nro' => '', 'muestra_nro' => '', 'lote' => '', 'tipo_analisis' => 'completo']],
-    'boletin_germinacion' => ['boletinGerminacionForm', ['analisis_nro' => '', 'muestra_nro' => '', 'repeticiones' => [1 => ['semillas_sembradas' => '']]]],
+    'boletin_germinacion' => ['boletinGerminacionForm', ['analisis_nro' => '', 'muestra_nro' => '', 'pretratamiento_aplica' => '', 'repeticiones' => [1 => ['semillas_sembradas' => '']]]],
+    'boletin_germinacion_curado' => ['boletinGerminacionForm', ['analisis_nro' => '', 'muestra_nro' => '', 'pretratamiento_aplica' => '', 'repeticiones' => [1 => ['semillas_sembradas' => '']]]],
     'boletin_cold_test' => ['boletinGerminacionForm', ['analisis_nro' => '', 'muestra_nro' => '', 'repeticiones' => [1 => ['semillas_sembradas' => '']]]],
     'boletin_envejecimiento_acelerado' => ['boletinGerminacionForm', ['analisis_nro' => '', 'muestra_nro' => '', 'repeticiones' => [1 => ['semillas_sembradas' => '']]]],
 ];
@@ -143,6 +144,9 @@ foreach ($formularios as $pagina => [$variable, $especificos]) {
     if (array_key_exists('analisis_nro', $inicial)) {
         $esperado['analisis_nro'] = '03';
     }
+    if ($pagina === 'boletin_germinacion' || $pagina === 'boletin_germinacion_curado') {
+        $esperado['pretratamiento_aplica'] = $pagina === 'boletin_germinacion_curado' ? 'si' : 'no';
+    }
     verificar($errors === [] && $$variable === $esperado, 'Precarga incorrecta: ' . $pagina);
     verificar(
         count(array_filter($testDb->consultas, static fn(string $sql): bool => strpos($sql, 'id_empresa = :id_empresa') !== false)) > 0,
@@ -153,8 +157,8 @@ foreach ($formularios as $pagina => [$variable, $especificos]) {
 verificar(libro_ingreso_boletines_disponibles([
     'Energia Germinativa - 1° Conteo', 'Poder Germinativo',
     'Energia Germinativa - 1° Conteo Con tratamiento', 'Poder germinativo Con tratamiento',
-]) === ['boletin_germinacion'], 'Todas las determinaciones germinativas deben habilitar un unico boletin.');
-verificar(libro_ingreso_boletines_disponibles(['Energia Germinativo- 1ª Conteo Con tratamiento']) === ['boletin_germinacion'], 'El nombre real del catálogo debe habilitar el boletín de energía con tratamiento.');
+]) === ['boletin_germinacion', 'boletin_germinacion_curado'], 'Los tratamientos deben habilitar boletines separados.');
+verificar(libro_ingreso_boletines_disponibles(['Energia Germinativo- 1ª Conteo Con tratamiento']) === ['boletin_germinacion_curado'], 'El nombre real del catálogo debe habilitar el boletín de energía con tratamiento.');
 verificar(libro_ingreso_boletines_disponibles([' Peso de 1000 SEMILLAS ']) === ['boletin_peso_1000_semillas'], 'Debe tolerar mayusculas y espacios.');
 verificar(libro_ingreso_boletines_disponibles(['Energía Germinativa - 1° Conteo']) === ['boletin_germinacion'], 'Debe tolerar acentos.');
 verificar(libro_ingreso_boletines_disponibles(['Cold Test-Vigor', 'Vigor por Envejecimiento Acelerado']) === [
@@ -165,8 +169,8 @@ foreach (['Cold Test', 'Envejecimiento acelerado', 'Tetrazolio', 'Otras especies
 }
 verificar(libro_ingreso_boletines_disponibles([]) === [], 'Sin determinaciones no hay boletines disponibles.');
 foreach ([
-    'Energia Germinativa - 1° Conteo Con tratamiento' => 'boletin_germinacion',
-    'Poder germinativo Con tratamiento' => 'boletin_germinacion',
+    'Energia Germinativa - 1° Conteo Con tratamiento' => 'boletin_germinacion_curado',
+    'Poder germinativo Con tratamiento' => 'boletin_germinacion_curado',
     'Pureza (soja-trigo-maiz-sorgo-girasol)' => 'boletin_pureza',
     'Pureza (otras semillas y forrajeras)' => 'boletin_pureza',
     'Otras semillas en numero' => 'boletin_malezas',

@@ -16,6 +16,7 @@ $db->exec('CREATE TEMPORARY TABLE boletines_germinacion (
 $db->exec('CREATE TEMPORARY TABLE boletin_germinacion_repeticiones (
     id_boletin_germinacion INT, primer_conteo_normales INT NULL
 )');
+$db->exec('CREATE TEMPORARY TABLE libro_ingreso_boletines (id_libro_ingreso INT, tipo_boletin VARCHAR(60), id_boletin INT)');
 $db->exec("INSERT INTO boletines_germinacion VALUES
     (1, 4, 12, 8, 'M1', 'germinacion', 'finalizado', 'no', 0, '2026-10-10'),
     (2, 4, 12, 8, 'M1', 'germinacion', 'finalizado', 'si', 72.5, '2026-10-10'),
@@ -30,7 +31,8 @@ $db->exec('INSERT INTO boletin_germinacion_repeticiones VALUES
     (1, 0), (1, 0), (2, 18), (2, 19), (3, 20), (4, 20), (4, NULL),
     (5, NULL), (7, 20), (8, 20), (9, 20)');
 
-$ingreso = ['id_cliente' => 12, 'id_especie' => 8, 'nro_muestra' => 'M1'];
+$ingreso = ['id_libro_ingreso' => 7, 'id_cliente' => 12, 'id_especie' => 8, 'nro_muestra' => 'M1'];
+$db->exec("INSERT INTO libro_ingreso_boletines VALUES (7, 'boletin_germinacion', 1), (7, 'boletin_germinacion_curado', 2)");
 $sinTratamiento = libro_ingreso_candidatos_certificado($ingreso, 4, 'energia');
 $conTratamiento = libro_ingreso_candidatos_certificado($ingreso, 4, 'energia_curada');
 if (array_column($sinTratamiento, 'id_origen') !== [1] || array_column($conTratamiento, 'id_origen') !== [2]) {
@@ -44,6 +46,9 @@ $definicion = $db->query('SHOW CREATE TABLE certificados')->fetch(PDO::FETCH_NUM
 $definicion = preg_replace('/,\s*CONSTRAINT\s+`[^`]+`[^\n,]*/', '', $definicion);
 $definicion = preg_replace('/^CREATE TABLE/', 'CREATE TEMPORARY TABLE', $definicion);
 $db->exec($definicion);
+if ($db->query("SHOW COLUMNS FROM certificados LIKE 'id_libro_ingreso'")->fetch() === false) {
+    $db->exec('ALTER TABLE certificados ADD COLUMN id_libro_ingreso INT NULL');
+}
 foreach (['energia_sin_tratamiento_certificado', 'energia_con_tratamiento_certificado'] as $campo) {
     if ($db->query("SHOW COLUMNS FROM certificados LIKE '$campo'")->fetch() !== false) {
         $db->exec("ALTER TABLE certificados DROP COLUMN $campo");

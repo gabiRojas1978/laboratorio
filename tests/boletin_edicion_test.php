@@ -6,7 +6,7 @@ require __DIR__ . '/../config/config.php';
 require __DIR__ . '/../includes/boletin_edicion.php';
 require __DIR__ . '/../includes/boletin_peso_1000_semillas.php';
 require __DIR__ . '/../includes/boletin_tetrazolio.php';
-require __DIR__ . '/../includes/boletin_tetrazolio_soja.php';
+require_once __DIR__ . '/../includes/boletin_tetrazolio_soja.php';
 require __DIR__ . '/../includes/boletin_pureza.php';
 require __DIR__ . '/../includes/format_helpers.php';
 

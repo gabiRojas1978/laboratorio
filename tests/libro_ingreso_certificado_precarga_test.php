@@ -98,19 +98,40 @@ if ($energias['energia_sin_tratamiento_certificado'] !== '0.00' || $energias['en
     throw new RuntimeException('Las energías deben usar el primer conteo, incluso cuando sea cero.');
 }
 
-// El certificado de tetrazolio conserva su comportamiento actual.
+$repeticion = array_fill_keys(array_keys(boletin_tetrazolio_soja_campos_repeticion()), 0);
+$repeticion['viables_sin_defectos'] = 180;
+$repeticion['no_viables'] = 20;
+$repeticion['danos_ambiente_nivel_1'] = 5;
 [$formTetrazolio] = libro_ingreso_precargar_certificado([], $ingreso, 'CertificadoTetrazolio', [
-    'tetrazolio' => [
+    'tetrazolio_soja' => [
         'fecha_origen' => '2026-10-18',
-        'resultado_porcentaje' => '95.00',
-        'resultado_no_viables_porcentaje' => '5.00',
+        'repeticiones' => array_fill(0, 4, $repeticion),
     ],
 ]);
-if ($formTetrazolio['tetrazolio_no_viables_certificado'] !== '5.00') {
-    throw new RuntimeException('El certificado de tetrazolio debe seguir precargando los no viables.');
+if ($formTetrazolio['tetrazolio_no_viables_certificado'] !== '10.00'
+    || $formTetrazolio['tetrazolio_viable_sin_defectos_certificado'] !== '90.00'
+    || $formTetrazolio['tetrazolio_danos_ambientes_certificado'] !== '2.50') {
+    throw new RuntimeException('El certificado de tetrazolio debe precargar los porcentajes de soja.');
 }
 if (($formTetrazolio['otras_determinaciones_texto_certificado'] ?? '') !== '') {
     throw new RuntimeException('El certificado de tetrazolio no debe volcar texto en Otras determinaciones.');
+}
+
+$rep = array_fill_keys(array_keys(boletin_tetrazolio_soja_campos_repeticion()), 0);
+$rep['viables_sin_defectos'] = 1;
+$rep['viables_defectos_leves'] = 1;
+$rep['viables_defectos_moderados'] = 1;
+$rep['viables_defectos_severos'] = 1;
+$rep['no_viables'] = 196;
+$restantes = array_fill_keys(array_keys(boletin_tetrazolio_soja_campos_repeticion()), 0);
+$restantes['no_viables'] = 200;
+[$redondeado, $avisos] = libro_ingreso_precargar_certificado([], $ingreso, 'CertificadoTetrazolio', [
+    'tetrazolio_soja' => ['repeticiones' => [$rep, $restantes, $restantes, $restantes]],
+]);
+if ($redondeado['tetrazolio_viable_sin_defectos_certificado'] !== '0.13'
+    || $redondeado['tetrazolio_no_viables_certificado'] !== '99.50'
+    || !str_contains($avisos[0], 'no suman 100')) {
+    throw new RuntimeException('Debe conservar el redondeo e informar cuando la suma necesita revisión.');
 }
 
 echo "OK: la precarga de certificados desde el libro de ingreso respeta los ensayos de cada tipo.\n";
