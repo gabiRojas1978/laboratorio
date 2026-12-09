@@ -112,7 +112,9 @@ if (is_logged_in() && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sav
     $certForm['pg_plantulas_anormales_certificado'] = trim((string) ($_POST['pg_plantulas_anormales_certificado'] ?? ''));
     $certForm['pg_semillas_muertas_certificado'] = trim((string) ($_POST['pg_semillas_muertas_certificado'] ?? ''));
     $certForm['pg_contenido_humedad_certificado'] = trim((string) ($_POST['pg_contenido_humedad_certificado'] ?? ''));
-    if ($certForm['tipo_certificado'] !== 'certificadoinase') {
+    $permitePoderGerminativoSinTratamiento = $certForm['tipo_certificado'] === 'certificadoinase'
+        || ($certForm['tipo_certificado'] === 'certificadogeneral' && $certIngresoId === null);
+    if (!$permitePoderGerminativoSinTratamiento) {
         foreach (['pg_numero_dias_certificado', 'pg_plantulas_normales_certificado', 'pg_semillas_duras_certificado', 'pg_semillas_frescas_certificado', 'pg_plantulas_anormales_certificado', 'pg_semillas_muertas_certificado'] as $campo) {
             if ($certForm[$campo] !== '') {
                 $errors[] = 'El poder germinativo sin tratamiento corresponde al certificado INASE.';

@@ -389,9 +389,9 @@ try {
                 <input type="number" class="form-control" id="pureza_otras_semillas_certificado" name="pureza_otras_semillas_certificado" step="0.01" min="0" value="<?php echo htmlspecialchars($certForm['pureza_otras_semillas_certificado'], ENT_QUOTES, 'UTF-8'); ?>">
             </div>
 
-            <?php if ($page === 'CertificadoINASE'): ?>
+            <?php if ($page === 'CertificadoINASE' || ($page === 'Certificadogeneral' && !isset($certIngresoId))): ?>
             <hr class="my-4">
-            <h5>Poder Germinativo sin tratamiento</h5>
+            <h5>Poder Germinativo</h5>
 
             <div class="col-md-2">
                 <label for="pg_numero_dias_certificado" class="form-label">Días</label>
